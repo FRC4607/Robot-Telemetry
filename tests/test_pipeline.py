@@ -5,7 +5,6 @@ by a shell script that copies a prepared synthetic WPILOG.
 """
 
 import os
-import shutil
 import stat
 import subprocess
 import sys
