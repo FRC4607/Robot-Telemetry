@@ -294,6 +294,8 @@ def WPILogEntryToType(startRecord: StartRecordData, entry: DataLogRecord):
         return pd.to_datetime(entry.getInteger(), unit="us")
     if startRecord.type == "double":
         return entry.getDouble()
+    elif startRecord.type == "float":
+        return entry.getFloat()
     elif startRecord.type == "int64":
         return entry.getInteger()
     elif startRecord.type in ("string", "json"):

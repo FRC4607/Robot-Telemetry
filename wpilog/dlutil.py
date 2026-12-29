@@ -1,4 +1,5 @@
-from typing import Dict, Any, List, Tuple
+import math
+from typing import Dict, Any, List, Optional, Tuple
 import pandas as pd
 import numpy as np
 from wpilog.datalog import (
@@ -7,6 +8,35 @@ from wpilog.datalog import (
     WPILogEntryToType,
     WPILogToDtype,
 )
+
+# Scalar entry types that can be stored as one float.
+NUMERIC_SCALAR_TYPES = ("double", "int64", "float", "boolean")
+
+
+def numeric_value(entry_type: str, record) -> Optional[float]:
+    """Value of a scalar record as a finite float, or None.
+
+    Booleans become 0.0 / 1.0, so fault flags reach the time-series store.
+    NaN and infinity return None: one non-finite value makes InfluxDB reject
+    the whole batch it is in.
+    """
+    try:
+        if entry_type == "double":
+            value = record.getDouble()
+        elif entry_type == "int64":
+            value = float(record.getInteger())
+        elif entry_type == "float":
+            value = float(record.getFloat())
+        elif entry_type == "boolean":
+            value = 1.0 if record.getBoolean() else 0.0
+        else:
+            return None
+    except (TypeError, ValueError):
+        return None
+    except Exception:  # struct.error on a truncated payload
+        return None
+    return value if math.isfinite(value) else None
+
 
 # Initial allocation and growth factor for record arrays.
 # Growing by 2x amortises the cost to O(1) per append on average.

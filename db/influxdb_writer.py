@@ -26,6 +26,7 @@ from influxdb_client.client.write_api import SYNCHRONOUS
 
 from keys import INFLUX_TOKEN as _DEFAULT_TOKEN
 from wpilog.datalog import DataLogReader, StartRecordData, WPILogEntryToType
+from wpilog.dlutil import NUMERIC_SCALAR_TYPES, numeric_value
 
 log = logging.getLogger("telemetry")
 
@@ -171,16 +172,13 @@ def stream_raw_data(
                     continue
 
                 sr = start_records[record.entry]
-                # Only write numeric types
-                if sr.type not in ("double", "int64"):
+                # Numeric scalars only.  Booleans are written as 0/1 so fault
+                # flags are queryable; non-finite values are skipped because
+                # one NaN makes InfluxDB reject the whole batch.
+                if sr.type not in NUMERIC_SCALAR_TYPES:
                     continue
-
-                try:
-                    if sr.type == "double":
-                        val = record.getDouble()
-                    else:
-                        val = float(record.getInteger())
-                except (TypeError, struct.error):
+                val = numeric_value(sr.type, record)
+                if val is None:
                     continue
 
                 # Cached tag prefix per entry ID
