@@ -24,9 +24,12 @@ if _env_path.is_file():
 # access to the values within the .ini file in use.
 config = context.config
 
-# Override sqlalchemy.url from environment if DB_PASSWORD is available
+# Override sqlalchemy.url from the environment: RUN_DB_URL wins (same variable
+# run.py honours), then DB_PASSWORD builds the default local PostgreSQL URL.
 _db_password = os.environ.get("DB_PASSWORD", "")
-if _db_password:
+if os.environ.get("RUN_DB_URL"):
+    config.set_main_option("sqlalchemy.url", os.environ["RUN_DB_URL"].replace("%", "%%"))
+elif _db_password:
     _url = f"postgresql+psycopg2://postgres:{quote_plus(_db_password)}@127.0.0.1:5432/stoplight"
     # Escape '%' as '%%' so configparser doesn't treat it as interpolation
     config.set_main_option("sqlalchemy.url", _url.replace("%", "%%"))
