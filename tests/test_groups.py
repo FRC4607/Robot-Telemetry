@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from analysis.results import normalise
 from conftest import group_names, healthy_log, run_group, set_flag
 from wpilog_writer import SyntheticLog, times
 
@@ -12,9 +13,10 @@ def test_every_group_runs_clean_on_a_healthy_log(healthy):
     for name in group_names():
         results = run_group(name, df)
         assert results, name
-        for metric, (severity, text) in results.items():
+        for metric, raw in results.items():
+            severity, text, value, unit = normalise(raw)
             assert severity in (-1, 0), f"{name}/{metric}: {severity} {text}"
-            assert isinstance(text, str) and "metric_not_implemented" not in text
+            assert "metric_not_implemented" not in text
 
 
 def test_missing_device_is_red_everywhere_it_matters(healthy):

@@ -114,7 +114,7 @@ def _odo_update_rate(df: pd.DataFrame) -> Tuple[int, str]:
     stall_warning = float(get_threshold("odometry.odo_stall.warning", 5))
     stall_critical = float(get_threshold("odometry.odo_stall.critical", 50))
     stoplight = max(stoplight, high_is_bad(float(stalls), stall_warning, stall_critical))
-    return stoplight, f"{avg_hz:.0f} Hz avg, p99 {p99_ms:.1f} ms, {stalls} stall(s), worst {max_ms:.1f} ms"
+    return stoplight, f"{avg_hz:.0f} Hz avg, p99 {p99_ms:.1f} ms, {stalls} stall(s), worst {max_ms:.1f} ms", p99_ms, "ms"
 
 
 def _swerve_tracking_error(df: pd.DataFrame) -> Tuple[int, str]:

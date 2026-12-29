@@ -314,5 +314,17 @@
       "warning": 0.8,
       "critical": 0.5
     }
+  },
+  "wear": {
+    "message": "Settings for the wear / trend features in groups/wear.py. These are data-quality gates, not pass/fail limits.",
+    "min_samples": 50,
+    "min_current_range_a": 20.0,
+    "min_current_range_a_message": "Total supply current must vary by at least this much (2nd to 98th percentile) before battery resistance is fitted.",
+    "min_branch_current_range_a": 5.0,
+    "min_branch_current_range_a_message": "A device's own supply current must vary by at least this much before its branch resistance is fitted.",
+    "cruise_min_speed_fraction": 0.25,
+    "cruise_max_accel_rps2": 5.0,
+    "cruise_message": "Drive current per speed uses samples faster than cruise_min_speed_fraction x the log's 95th-percentile speed with acceleration below cruise_max_accel_rps2.",
+    "gyro_still_max_dps": 2.0
   }
 }
