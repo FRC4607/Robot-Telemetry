@@ -24,7 +24,7 @@
         },
         "gridPos": {
           "h": 4,
-          "w": 5,
+          "w": 4,
           "x": 0,
           "y": 0
         },
@@ -64,8 +64,8 @@
         },
         "gridPos": {
           "h": 4,
-          "w": 5,
-          "x": 5,
+          "w": 4,
+          "x": 4,
           "y": 0
         },
         "targets": [
@@ -104,8 +104,8 @@
         },
         "gridPos": {
           "h": 4,
-          "w": 5,
-          "x": 10,
+          "w": 4,
+          "x": 8,
           "y": 0
         },
         "targets": [
@@ -144,8 +144,8 @@
         },
         "gridPos": {
           "h": 4,
-          "w": 5,
-          "x": 15,
+          "w": 4,
+          "x": 12,
           "y": 0
         },
         "targets": [
@@ -176,6 +176,46 @@
       },
       {
         "id": 5,
+        "type": "stat",
+        "title": "Not Evaluated / Errors",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "ffd8jczdyabr4c"
+        },
+        "gridPos": {
+          "h": 4,
+          "w": 4,
+          "x": 16,
+          "y": 0
+        },
+        "targets": [
+          {
+            "datasource": {
+              "type": "grafana-postgresql-datasource",
+              "uid": "ffd8jczdyabr4c"
+            },
+            "rawSql": "SELECT COUNT(*) FROM metrics WHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND stoplight < 0;",
+            "format": "table",
+            "rawQuery": true,
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "fixed",
+              "fixedColor": "blue"
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "background",
+          "graphMode": "none"
+        }
+      },
+      {
+        "id": 6,
         "type": "stat",
         "title": "Log Duration",
         "datasource": {
@@ -218,7 +258,7 @@
         }
       },
       {
-        "id": 6,
+        "id": 7,
         "type": "heywesty-trafficlight-panel",
         "title": "Subsystem Health",
         "datasource": {
@@ -237,7 +277,7 @@
               "type": "grafana-postgresql-datasource",
               "uid": "ffd8jczdyabr4c"
             },
-            "rawSql": "SELECT \"group\" AS metric, MAX(stoplight) AS stoplight\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END)\nGROUP BY \"group\"\nORDER BY \"group\";",
+            "rawSql": "SELECT \"group\" AS metric, MAX(CASE WHEN stoplight = -2 THEN 1 ELSE stoplight END) AS stoplight\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END)\nGROUP BY \"group\"\nORDER BY \"group\";",
             "format": "table",
             "rawQuery": true,
             "refId": "A"
@@ -279,7 +319,7 @@
         }
       },
       {
-        "id": 7,
+        "id": 8,
         "type": "table",
         "title": "All Warnings & Alerts",
         "datasource": {
@@ -298,7 +338,7 @@
               "type": "grafana-postgresql-datasource",
               "uid": "ffd8jczdyabr4c"
             },
-            "rawSql": "SELECT \"group\", metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND stoplight >= 1\nORDER BY stoplight DESC, \"group\", metric;",
+            "rawSql": "SELECT \"group\", metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    WHEN stoplight = -1 THEN 'Not evaluated'\n    WHEN stoplight = -2 THEN 'Error'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND (stoplight >= 1 OR stoplight = -2)\nORDER BY stoplight DESC, \"group\", metric;",
             "format": "table",
             "rawQuery": true,
             "refId": "A"
@@ -362,116 +402,102 @@
       },
       {
         "id": 9,
-        "type": "row",
-        "title": "Swerve",
+        "type": "table",
+        "title": "Events",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "ffd8jczdyabr4c"
+        },
         "gridPos": {
-          "h": 1,
+          "h": 8,
           "w": 24,
           "x": 0,
           "y": 18
         },
-        "collapsed": true,
-        "panels": [
+        "targets": [
           {
-            "id": 8,
-            "type": "table",
-            "title": "Swerve Metrics",
             "datasource": {
               "type": "grafana-postgresql-datasource",
               "uid": "ffd8jczdyabr4c"
             },
-            "gridPos": {
-              "h": 8,
-              "w": 24,
-              "x": 0,
-              "y": 19
+            "rawSql": "SELECT ROUND((start_us / 1000000.0)::numeric, 2) AS \"t (s)\",\nROUND(((end_us - start_us) / 1000000.0)::numeric, 2) AS \"duration (s)\",\nCOALESCE(device_name, device) AS device, type,\nCASE\n    WHEN severity = 2 THEN 'Critical'\n    WHEN severity = 1 THEN 'Warning'\n    ELSE 'Info'\nEND AS \"Level\",\ndetail, file_name\nFROM events\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END)\nORDER BY file_name, start_us;",
+            "format": "table",
+            "rawQuery": true,
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "thresholds"
             },
-            "targets": [
-              {
-                "datasource": {
-                  "type": "grafana-postgresql-datasource",
-                  "uid": "ffd8jczdyabr4c"
-                },
-                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'swerve'\nORDER BY stoplight DESC, file_name, metric;",
-                "format": "table",
-                "rawQuery": true,
-                "refId": "A"
-              }
-            ],
-            "fieldConfig": {
-              "defaults": {
-                "color": {
-                  "mode": "thresholds"
-                },
-                "thresholds": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "green",
-                      "value": null
-                    },
-                    {
-                      "color": "green",
-                      "value": 0
-                    },
-                    {
-                      "color": "#EAB839",
-                      "value": 1
-                    },
-                    {
-                      "color": "red",
-                      "value": 2
-                    }
-                  ]
-                }
-              },
-              "overrides": [
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
                 {
-                  "matcher": {
-                    "id": "byName",
-                    "options": "stoplight"
-                  },
-                  "properties": [
-                    {
-                      "id": "custom.displayMode",
-                      "value": "color-background"
-                    },
-                    {
-                      "id": "custom.width",
-                      "value": 80
-                    }
-                  ]
-                }
-              ]
-            },
-            "options": {
-              "showHeader": true,
-              "sortBy": [
+                  "color": "green",
+                  "value": null
+                },
                 {
-                  "desc": true,
-                  "displayName": "stoplight"
+                  "color": "green",
+                  "value": 0
+                },
+                {
+                  "color": "#EAB839",
+                  "value": 1
+                },
+                {
+                  "color": "red",
+                  "value": 2
                 }
               ]
             }
-          }
-        ]
+          },
+          "overrides": [
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "stoplight"
+              },
+              "properties": [
+                {
+                  "id": "custom.displayMode",
+                  "value": "color-background"
+                },
+                {
+                  "id": "custom.width",
+                  "value": 80
+                }
+              ]
+            }
+          ]
+        },
+        "options": {
+          "showHeader": true,
+          "sortBy": [
+            {
+              "desc": true,
+              "displayName": "stoplight"
+            }
+          ]
+        }
       },
       {
         "id": 11,
         "type": "row",
-        "title": "Flywheel",
+        "title": "Chamber",
         "gridPos": {
           "h": 1,
           "w": 24,
           "x": 0,
-          "y": 19
+          "y": 26
         },
         "collapsed": true,
         "panels": [
           {
             "id": 10,
             "type": "table",
-            "title": "Flywheel Metrics",
+            "title": "Chamber Metrics",
             "datasource": {
               "type": "grafana-postgresql-datasource",
               "uid": "ffd8jczdyabr4c"
@@ -480,7 +506,7 @@
               "h": 8,
               "w": 24,
               "x": 0,
-              "y": 20
+              "y": 27
             },
             "targets": [
               {
@@ -488,7 +514,7 @@
                   "type": "grafana-postgresql-datasource",
                   "uid": "ffd8jczdyabr4c"
                 },
-                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'flywheel'\nORDER BY stoplight DESC, file_name, metric;",
+                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    WHEN stoplight = -1 THEN 'Not evaluated'\n    WHEN stoplight = -2 THEN 'Error'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'chamber'\nORDER BY stoplight DESC, file_name, metric;",
                 "format": "table",
                 "rawQuery": true,
                 "refId": "A"
@@ -555,19 +581,19 @@
       {
         "id": 13,
         "type": "row",
-        "title": "Turret",
+        "title": "Devices",
         "gridPos": {
           "h": 1,
           "w": 24,
           "x": 0,
-          "y": 20
+          "y": 27
         },
         "collapsed": true,
         "panels": [
           {
             "id": 12,
             "type": "table",
-            "title": "Turret Metrics",
+            "title": "Devices Metrics",
             "datasource": {
               "type": "grafana-postgresql-datasource",
               "uid": "ffd8jczdyabr4c"
@@ -576,7 +602,7 @@
               "h": 8,
               "w": 24,
               "x": 0,
-              "y": 21
+              "y": 28
             },
             "targets": [
               {
@@ -584,7 +610,7 @@
                   "type": "grafana-postgresql-datasource",
                   "uid": "ffd8jczdyabr4c"
                 },
-                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'turret'\nORDER BY stoplight DESC, file_name, metric;",
+                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    WHEN stoplight = -1 THEN 'Not evaluated'\n    WHEN stoplight = -2 THEN 'Error'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'devices'\nORDER BY stoplight DESC, file_name, metric;",
                 "format": "table",
                 "rawQuery": true,
                 "refId": "A"
@@ -651,19 +677,19 @@
       {
         "id": 15,
         "type": "row",
-        "title": "Hood",
+        "title": "Faults",
         "gridPos": {
           "h": 1,
           "w": 24,
           "x": 0,
-          "y": 21
+          "y": 28
         },
         "collapsed": true,
         "panels": [
           {
             "id": 14,
             "type": "table",
-            "title": "Hood Metrics",
+            "title": "Faults Metrics",
             "datasource": {
               "type": "grafana-postgresql-datasource",
               "uid": "ffd8jczdyabr4c"
@@ -672,7 +698,7 @@
               "h": 8,
               "w": 24,
               "x": 0,
-              "y": 22
+              "y": 29
             },
             "targets": [
               {
@@ -680,7 +706,7 @@
                   "type": "grafana-postgresql-datasource",
                   "uid": "ffd8jczdyabr4c"
                 },
-                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'hood'\nORDER BY stoplight DESC, file_name, metric;",
+                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    WHEN stoplight = -1 THEN 'Not evaluated'\n    WHEN stoplight = -2 THEN 'Error'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'faults'\nORDER BY stoplight DESC, file_name, metric;",
                 "format": "table",
                 "rawQuery": true,
                 "refId": "A"
@@ -747,19 +773,19 @@
       {
         "id": 17,
         "type": "row",
-        "title": "Intake Arm",
+        "title": "Flywheel",
         "gridPos": {
           "h": 1,
           "w": 24,
           "x": 0,
-          "y": 22
+          "y": 29
         },
         "collapsed": true,
         "panels": [
           {
             "id": 16,
             "type": "table",
-            "title": "Intake Arm Metrics",
+            "title": "Flywheel Metrics",
             "datasource": {
               "type": "grafana-postgresql-datasource",
               "uid": "ffd8jczdyabr4c"
@@ -768,7 +794,7 @@
               "h": 8,
               "w": 24,
               "x": 0,
-              "y": 23
+              "y": 30
             },
             "targets": [
               {
@@ -776,7 +802,7 @@
                   "type": "grafana-postgresql-datasource",
                   "uid": "ffd8jczdyabr4c"
                 },
-                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'intake_arm'\nORDER BY stoplight DESC, file_name, metric;",
+                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    WHEN stoplight = -1 THEN 'Not evaluated'\n    WHEN stoplight = -2 THEN 'Error'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'flywheel'\nORDER BY stoplight DESC, file_name, metric;",
                 "format": "table",
                 "rawQuery": true,
                 "refId": "A"
@@ -843,19 +869,19 @@
       {
         "id": 19,
         "type": "row",
-        "title": "Intake Wheels",
+        "title": "Hood",
         "gridPos": {
           "h": 1,
           "w": 24,
           "x": 0,
-          "y": 23
+          "y": 30
         },
         "collapsed": true,
         "panels": [
           {
             "id": 18,
             "type": "table",
-            "title": "Intake Wheels Metrics",
+            "title": "Hood Metrics",
             "datasource": {
               "type": "grafana-postgresql-datasource",
               "uid": "ffd8jczdyabr4c"
@@ -864,7 +890,7 @@
               "h": 8,
               "w": 24,
               "x": 0,
-              "y": 24
+              "y": 31
             },
             "targets": [
               {
@@ -872,7 +898,7 @@
                   "type": "grafana-postgresql-datasource",
                   "uid": "ffd8jczdyabr4c"
                 },
-                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'intake_wheels'\nORDER BY stoplight DESC, file_name, metric;",
+                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    WHEN stoplight = -1 THEN 'Not evaluated'\n    WHEN stoplight = -2 THEN 'Error'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'hood'\nORDER BY stoplight DESC, file_name, metric;",
                 "format": "table",
                 "rawQuery": true,
                 "refId": "A"
@@ -939,19 +965,19 @@
       {
         "id": 21,
         "type": "row",
-        "title": "Indexer",
+        "title": "Imu",
         "gridPos": {
           "h": 1,
           "w": 24,
           "x": 0,
-          "y": 24
+          "y": 31
         },
         "collapsed": true,
         "panels": [
           {
             "id": 20,
             "type": "table",
-            "title": "Indexer Metrics",
+            "title": "Imu Metrics",
             "datasource": {
               "type": "grafana-postgresql-datasource",
               "uid": "ffd8jczdyabr4c"
@@ -960,7 +986,7 @@
               "h": 8,
               "w": 24,
               "x": 0,
-              "y": 25
+              "y": 32
             },
             "targets": [
               {
@@ -968,7 +994,7 @@
                   "type": "grafana-postgresql-datasource",
                   "uid": "ffd8jczdyabr4c"
                 },
-                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'indexer'\nORDER BY stoplight DESC, file_name, metric;",
+                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    WHEN stoplight = -1 THEN 'Not evaluated'\n    WHEN stoplight = -2 THEN 'Error'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'imu'\nORDER BY stoplight DESC, file_name, metric;",
                 "format": "table",
                 "rawQuery": true,
                 "refId": "A"
@@ -1035,19 +1061,19 @@
       {
         "id": 23,
         "type": "row",
-        "title": "Chamber",
+        "title": "Indexer",
         "gridPos": {
           "h": 1,
           "w": 24,
           "x": 0,
-          "y": 25
+          "y": 32
         },
         "collapsed": true,
         "panels": [
           {
             "id": 22,
             "type": "table",
-            "title": "Chamber Metrics",
+            "title": "Indexer Metrics",
             "datasource": {
               "type": "grafana-postgresql-datasource",
               "uid": "ffd8jczdyabr4c"
@@ -1056,7 +1082,7 @@
               "h": 8,
               "w": 24,
               "x": 0,
-              "y": 26
+              "y": 33
             },
             "targets": [
               {
@@ -1064,7 +1090,7 @@
                   "type": "grafana-postgresql-datasource",
                   "uid": "ffd8jczdyabr4c"
                 },
-                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'chamber'\nORDER BY stoplight DESC, file_name, metric;",
+                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    WHEN stoplight = -1 THEN 'Not evaluated'\n    WHEN stoplight = -2 THEN 'Error'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'indexer'\nORDER BY stoplight DESC, file_name, metric;",
                 "format": "table",
                 "rawQuery": true,
                 "refId": "A"
@@ -1131,19 +1157,19 @@
       {
         "id": 25,
         "type": "row",
-        "title": "Power",
+        "title": "Intake Arm",
         "gridPos": {
           "h": 1,
           "w": 24,
           "x": 0,
-          "y": 26
+          "y": 33
         },
         "collapsed": true,
         "panels": [
           {
             "id": 24,
             "type": "table",
-            "title": "Power Metrics",
+            "title": "Intake Arm Metrics",
             "datasource": {
               "type": "grafana-postgresql-datasource",
               "uid": "ffd8jczdyabr4c"
@@ -1152,7 +1178,7 @@
               "h": 8,
               "w": 24,
               "x": 0,
-              "y": 27
+              "y": 34
             },
             "targets": [
               {
@@ -1160,7 +1186,7 @@
                   "type": "grafana-postgresql-datasource",
                   "uid": "ffd8jczdyabr4c"
                 },
-                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'power'\nORDER BY stoplight DESC, file_name, metric;",
+                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    WHEN stoplight = -1 THEN 'Not evaluated'\n    WHEN stoplight = -2 THEN 'Error'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'intake_arm'\nORDER BY stoplight DESC, file_name, metric;",
                 "format": "table",
                 "rawQuery": true,
                 "refId": "A"
@@ -1227,19 +1253,19 @@
       {
         "id": 27,
         "type": "row",
-        "title": "Imu",
+        "title": "Intake Wheels",
         "gridPos": {
           "h": 1,
           "w": 24,
           "x": 0,
-          "y": 27
+          "y": 34
         },
         "collapsed": true,
         "panels": [
           {
             "id": 26,
             "type": "table",
-            "title": "Imu Metrics",
+            "title": "Intake Wheels Metrics",
             "datasource": {
               "type": "grafana-postgresql-datasource",
               "uid": "ffd8jczdyabr4c"
@@ -1248,7 +1274,7 @@
               "h": 8,
               "w": 24,
               "x": 0,
-              "y": 28
+              "y": 35
             },
             "targets": [
               {
@@ -1256,7 +1282,391 @@
                   "type": "grafana-postgresql-datasource",
                   "uid": "ffd8jczdyabr4c"
                 },
-                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'imu'\nORDER BY stoplight DESC, file_name, metric;",
+                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    WHEN stoplight = -1 THEN 'Not evaluated'\n    WHEN stoplight = -2 THEN 'Error'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'intake_wheels'\nORDER BY stoplight DESC, file_name, metric;",
+                "format": "table",
+                "rawQuery": true,
+                "refId": "A"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "#EAB839",
+                      "value": 1
+                    },
+                    {
+                      "color": "red",
+                      "value": 2
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "stoplight"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.displayMode",
+                      "value": "color-background"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 80
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "showHeader": true,
+              "sortBy": [
+                {
+                  "desc": true,
+                  "displayName": "stoplight"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": 29,
+        "type": "row",
+        "title": "Odometry",
+        "gridPos": {
+          "h": 1,
+          "w": 24,
+          "x": 0,
+          "y": 35
+        },
+        "collapsed": true,
+        "panels": [
+          {
+            "id": 28,
+            "type": "table",
+            "title": "Odometry Metrics",
+            "datasource": {
+              "type": "grafana-postgresql-datasource",
+              "uid": "ffd8jczdyabr4c"
+            },
+            "gridPos": {
+              "h": 8,
+              "w": 24,
+              "x": 0,
+              "y": 36
+            },
+            "targets": [
+              {
+                "datasource": {
+                  "type": "grafana-postgresql-datasource",
+                  "uid": "ffd8jczdyabr4c"
+                },
+                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    WHEN stoplight = -1 THEN 'Not evaluated'\n    WHEN stoplight = -2 THEN 'Error'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'odometry'\nORDER BY stoplight DESC, file_name, metric;",
+                "format": "table",
+                "rawQuery": true,
+                "refId": "A"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "#EAB839",
+                      "value": 1
+                    },
+                    {
+                      "color": "red",
+                      "value": 2
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "stoplight"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.displayMode",
+                      "value": "color-background"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 80
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "showHeader": true,
+              "sortBy": [
+                {
+                  "desc": true,
+                  "displayName": "stoplight"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": 31,
+        "type": "row",
+        "title": "Power",
+        "gridPos": {
+          "h": 1,
+          "w": 24,
+          "x": 0,
+          "y": 36
+        },
+        "collapsed": true,
+        "panels": [
+          {
+            "id": 30,
+            "type": "table",
+            "title": "Power Metrics",
+            "datasource": {
+              "type": "grafana-postgresql-datasource",
+              "uid": "ffd8jczdyabr4c"
+            },
+            "gridPos": {
+              "h": 8,
+              "w": 24,
+              "x": 0,
+              "y": 37
+            },
+            "targets": [
+              {
+                "datasource": {
+                  "type": "grafana-postgresql-datasource",
+                  "uid": "ffd8jczdyabr4c"
+                },
+                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    WHEN stoplight = -1 THEN 'Not evaluated'\n    WHEN stoplight = -2 THEN 'Error'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'power'\nORDER BY stoplight DESC, file_name, metric;",
+                "format": "table",
+                "rawQuery": true,
+                "refId": "A"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "#EAB839",
+                      "value": 1
+                    },
+                    {
+                      "color": "red",
+                      "value": 2
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "stoplight"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.displayMode",
+                      "value": "color-background"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 80
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "showHeader": true,
+              "sortBy": [
+                {
+                  "desc": true,
+                  "displayName": "stoplight"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": 33,
+        "type": "row",
+        "title": "Swerve",
+        "gridPos": {
+          "h": 1,
+          "w": 24,
+          "x": 0,
+          "y": 37
+        },
+        "collapsed": true,
+        "panels": [
+          {
+            "id": 32,
+            "type": "table",
+            "title": "Swerve Metrics",
+            "datasource": {
+              "type": "grafana-postgresql-datasource",
+              "uid": "ffd8jczdyabr4c"
+            },
+            "gridPos": {
+              "h": 8,
+              "w": 24,
+              "x": 0,
+              "y": 38
+            },
+            "targets": [
+              {
+                "datasource": {
+                  "type": "grafana-postgresql-datasource",
+                  "uid": "ffd8jczdyabr4c"
+                },
+                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    WHEN stoplight = -1 THEN 'Not evaluated'\n    WHEN stoplight = -2 THEN 'Error'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'swerve'\nORDER BY stoplight DESC, file_name, metric;",
+                "format": "table",
+                "rawQuery": true,
+                "refId": "A"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "#EAB839",
+                      "value": 1
+                    },
+                    {
+                      "color": "red",
+                      "value": 2
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "stoplight"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.displayMode",
+                      "value": "color-background"
+                    },
+                    {
+                      "id": "custom.width",
+                      "value": 80
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "showHeader": true,
+              "sortBy": [
+                {
+                  "desc": true,
+                  "displayName": "stoplight"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": 35,
+        "type": "row",
+        "title": "Turret",
+        "gridPos": {
+          "h": 1,
+          "w": 24,
+          "x": 0,
+          "y": 38
+        },
+        "collapsed": true,
+        "panels": [
+          {
+            "id": 34,
+            "type": "table",
+            "title": "Turret Metrics",
+            "datasource": {
+              "type": "grafana-postgresql-datasource",
+              "uid": "ffd8jczdyabr4c"
+            },
+            "gridPos": {
+              "h": 8,
+              "w": 24,
+              "x": 0,
+              "y": 39
+            },
+            "targets": [
+              {
+                "datasource": {
+                  "type": "grafana-postgresql-datasource",
+                  "uid": "ffd8jczdyabr4c"
+                },
+                "rawSql": "SELECT file_name, metric, value,\nCASE\n    WHEN stoplight = 2 THEN 'Critical'\n    WHEN stoplight = 1 THEN 'Warning'\n    WHEN stoplight = 0 THEN 'OK'\n    WHEN stoplight = -1 THEN 'Not evaluated'\n    WHEN stoplight = -2 THEN 'Error'\n    ELSE 'Unknown'\nEND AS \"Level\"\nFROM metrics\nWHERE regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') = (CASE WHEN '${log_session}' = '__latest__' THEN (\nSELECT regexp_replace(file_name, '\\.[0-9]+\\.wpilog$', '.wpilog') AS log_session\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND match_info = (CASE WHEN '${match_info}' = '__latest__' THEN (\nSELECT match_info\nFROM metrics\nWHERE event_key = (CASE WHEN '${event_key}' = '__latest__' THEN (\nSELECT event_key\nFROM metrics\nWHERE file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\n        AND LOWER(event_key) != 'off-field'\nGROUP BY event_key\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${event_key}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY match_info\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${match_info}' END)\n    AND file_name NOT LIKE '%_rio_%'\n    AND LOWER(file_name) NOT LIKE 'rio_%'\nGROUP BY log_session\nORDER BY MAX(COALESCE(log_timestamp, metric_timestamp)) DESC\nLIMIT 1\n) ELSE '${log_session}' END) AND \"group\" = 'turret'\nORDER BY stoplight DESC, file_name, metric;",
                 "format": "table",
                 "rawQuery": true,
                 "refId": "A"

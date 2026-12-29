@@ -34,7 +34,7 @@
               "type": "influxdb",
               "uid": "fffnbhv0kdukgc"
             },
-            "query": "from(bucket: \"robot-telemetry\")\n  |> range(start: time(v: \"${file_start}\"), stop: time(v: \"${file_end}\"))\n  |> filter(fn: (r) => r._measurement == \"robot_telemetry\" and r._field == \"value\" and r.file == \"${file}\" and r.device_type == \"${device_type}\")\n  |> filter(fn: (r) => r.signal =~ /^(${signal:regex})$/)\n  |> filter(fn: (r) => (r.device_type + \"-\" + r.device_id) =~ /^(${device_id:regex})$/)\n  |> aggregateWindow(every: 500ms, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({r with _field: (if r.device_type + \"-\" + r.device_id == \"TalonFX-23\" then \"FL Drive\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-22\" then \"FL Steer\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-22\" then \"FL Encoder\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-0\" then \"FR Drive\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-1\" then \"FR Steer\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-1\" then \"FR Encoder\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-2\" then \"BL Drive\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-3\" then \"BL Steer\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-3\" then \"BL Encoder\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-21\" then \"BR Drive\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-20\" then \"BR Steer\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-20\" then \"BR Encoder\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-15\" then \"Intake Arm\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-15\" then \"Intake Arm Enc\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-14\" then \"Intake Wheels\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-13\" then \"Indexer\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-6\" then \"Left Chamber\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-17\" then \"Right Chamber\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-7\" then \"Left Turret\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-31\" then \"Left Turret Enc 1\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-32\" then \"Left Turret Enc 2\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-16\" then \"Right Turret\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-41\" then \"Right Turret Enc 1\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-42\" then \"Right Turret Enc 2\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-8\" then \"Left Hood\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-9\" then \"Right Hood\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-4\" then \"Left Flywheel 1\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-5\" then \"Left Flywheel 2\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-19\" then \"Right Flywheel 1\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-18\" then \"Right Flywheel 2\" else if r.device_type + \"-\" + r.device_id == \"Pigeon2-0\" then \"Pigeon2 IMU\" else r.device_type + \"-\" + r.device_id) + \" - \" + r.signal}))\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])",
+            "query": "from(bucket: \"robot-telemetry\")\n  |> range(start: time(v: \"${file_start}\"), stop: time(v: \"${file_end}\"))\n  |> filter(fn: (r) => r._measurement == \"robot_telemetry\" and r._field == \"value\" and r.file == \"${file}\" and r.device_type == \"${device_type}\")\n  |> filter(fn: (r) => r.signal =~ /^(${signal:regex})$/)\n  |> filter(fn: (r) => (r.device_type + \"-\" + r.device_id) =~ /^(${device_id:regex})$/)\n  |> aggregateWindow(every: 500ms, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({r with _field: (if r.device_type + \"-\" + r.device_id == \"TalonFX-23\" then \"FL Drive\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-22\" then \"FL Steer\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-22\" then \"FL Encoder\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-0\" then \"FR Drive\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-1\" then \"FR Steer\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-1\" then \"FR Encoder\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-2\" then \"BL Drive\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-3\" then \"BL Steer\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-3\" then \"BL Encoder\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-21\" then \"BR Drive\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-20\" then \"BR Steer\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-20\" then \"BR Encoder\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-15\" then \"Intake Arm\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-15\" then \"Intake Arm Enc\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-14\" then \"Intake Wheels\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-13\" then \"Indexer\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-6\" then \"Left Chamber\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-17\" then \"Right Chamber\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-7\" then \"Left Turret\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-31\" then \"Left Turret Enc 1\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-32\" then \"Left Turret Enc 2\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-16\" then \"Right Turret\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-41\" then \"Right Turret Enc 1\" else if r.device_type + \"-\" + r.device_id == \"CANcoder-42\" then \"Right Turret Enc 2\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-8\" then \"Left Hood\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-9\" then \"Right Hood\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-4\" then \"Left Flywheel 1\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-5\" then \"Left Flywheel 2\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-19\" then \"Right Flywheel 1\" else if r.device_type + \"-\" + r.device_id == \"TalonFX-18\" then \"Right Flywheel 2\" else if r.device_type + \"-\" + r.device_id == \"Pigeon2-0\" then \"Pigeon2 IMU\" else if r.device_type + \"-\" + r.device_id == \"TalonFXS-8\" then \"Left Hood\" else if r.device_type + \"-\" + r.device_id == \"TalonFXS-9\" then \"Right Hood\" else r.device_type + \"-\" + r.device_id) + \" - \" + r.signal}))\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])",
             "refId": "A"
           }
         ],
@@ -143,7 +143,7 @@
           "name": "device_type",
           "label": "Device Type",
           "type": "custom",
-          "query": "CANcoder : CANcoder,Pigeon2 : Pigeon2,TalonFX : TalonFX",
+          "query": "CANcoder : CANcoder,Pigeon2 : Pigeon2,TalonFX : TalonFX,TalonFXS : TalonFXS",
           "options": [
             {
               "text": "CANcoder",
@@ -158,6 +158,11 @@
             {
               "text": "TalonFX",
               "value": "TalonFX",
+              "selected": false
+            },
+            {
+              "text": "TalonFXS",
+              "value": "TalonFXS",
               "selected": false
             }
           ],
@@ -175,7 +180,7 @@
           "name": "device_id",
           "label": "Device",
           "type": "custom",
-          "query": "BL Drive : TalonFX-2,BL Encoder : CANcoder-3,BL Steer : TalonFX-3,BR Drive : TalonFX-21,BR Encoder : CANcoder-20,BR Steer : TalonFX-20,FL Drive : TalonFX-23,FL Encoder : CANcoder-22,FL Steer : TalonFX-22,FR Drive : TalonFX-0,FR Encoder : CANcoder-1,FR Steer : TalonFX-1,Indexer : TalonFX-13,Intake Arm : TalonFX-15,Intake Arm Enc : CANcoder-15,Intake Wheels : TalonFX-14,Left Chamber : TalonFX-6,Left Flywheel 1 : TalonFX-4,Left Flywheel 2 : TalonFX-5,Left Hood : TalonFX-8,Left Turret : TalonFX-7,Left Turret Enc 1 : CANcoder-31,Left Turret Enc 2 : CANcoder-32,Pigeon2 IMU : Pigeon2-0,Right Chamber : TalonFX-17,Right Flywheel 1 : TalonFX-19,Right Flywheel 2 : TalonFX-18,Right Hood : TalonFX-9,Right Turret : TalonFX-16,Right Turret Enc 1 : CANcoder-41,Right Turret Enc 2 : CANcoder-42",
+          "query": "BL Drive : TalonFX-2,BL Encoder : CANcoder-3,BL Steer : TalonFX-3,BR Drive : TalonFX-21,BR Encoder : CANcoder-20,BR Steer : TalonFX-20,FL Drive : TalonFX-23,FL Encoder : CANcoder-22,FL Steer : TalonFX-22,FR Drive : TalonFX-0,FR Encoder : CANcoder-1,FR Steer : TalonFX-1,Indexer : TalonFX-13,Intake Arm : TalonFX-15,Intake Arm Enc : CANcoder-15,Intake Wheels : TalonFX-14,Left Chamber : TalonFX-6,Left Flywheel 1 : TalonFX-4,Left Flywheel 2 : TalonFX-5,Left Hood : TalonFX-8,Left Hood : TalonFXS-8,Left Turret : TalonFX-7,Left Turret Enc 1 : CANcoder-31,Left Turret Enc 2 : CANcoder-32,Pigeon2 IMU : Pigeon2-0,Right Chamber : TalonFX-17,Right Flywheel 1 : TalonFX-19,Right Flywheel 2 : TalonFX-18,Right Hood : TalonFX-9,Right Hood : TalonFXS-9,Right Turret : TalonFX-16,Right Turret Enc 1 : CANcoder-41,Right Turret Enc 2 : CANcoder-42",
           "options": [
             {
               "text": "All",
@@ -283,6 +288,11 @@
               "selected": false
             },
             {
+              "text": "Left Hood",
+              "value": "TalonFXS-8",
+              "selected": false
+            },
+            {
               "text": "Left Turret",
               "value": "TalonFX-7",
               "selected": false
@@ -320,6 +330,11 @@
             {
               "text": "Right Hood",
               "value": "TalonFX-9",
+              "selected": false
+            },
+            {
+              "text": "Right Hood",
+              "value": "TalonFXS-9",
               "selected": false
             },
             {

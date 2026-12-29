@@ -68,6 +68,29 @@ for _name, _info in SUBSYSTEMS.items():
         DEVICE_NAMES[f"CANcoder-{_id}"] = f"{_name} Enc{suffix}"
 DEVICE_NAMES["Pigeon2-0"] = "Pigeon2 IMU"
 
+# The hoods are TalonFXS controllers.  Whether owlet tags them TalonFXS or
+# TalonFX has not been confirmed on a real log, so hood panels match either
+# and both spellings get the friendly name.
+HOOD_TYPES = ("TalonFXS", "TalonFX")
+DEVICE_NAMES["TalonFXS-8"] = DEVICE_NAMES["TalonFX-8"]
+DEVICE_NAMES["TalonFXS-9"] = DEVICE_NAMES["TalonFX-9"]
+
+
+def _type_filter(device_type):
+    """Flux predicate for one device type, or for any of several."""
+    if isinstance(device_type, (tuple, list)):
+        return f'r.device_type =~ /^({"|".join(device_type)})$/'
+    return f'r.device_type == "{device_type}"'
+
+
+def metric_groups():
+    """Metric group names, from the files in groups/ (same rule run.py uses)."""
+    groups_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "groups")
+    return sorted(
+        f[:-3] for f in os.listdir(groups_dir)
+        if f.endswith(".py") and not f.startswith("_")
+    )
+
 
 def _device_name(device_type, device_id):
     """Look up friendly name for a device, falling back to type-id."""
@@ -95,7 +118,7 @@ def flux_timeseries(device_type, device_id, signal, file_var="${file}"):
     return f'''from(bucket: "{INFLUX_BUCKET}")
   |> range(start: time(v: "${{file_start}}"), stop: time(v: "${{file_end}}"))
   |> filter(fn: (r) => r._measurement == "robot_telemetry")
-  |> filter(fn: (r) => r.device_type == "{device_type}")
+  |> filter(fn: (r) => {_type_filter(device_type)})
   |> filter(fn: (r) => r.device_id == "{device_id}")
   |> filter(fn: (r) => r.signal == "{signal}")
   |> filter(fn: (r) => r.file == "{file_var}")
@@ -447,26 +470,34 @@ join(tables: {{min: minUs, max: maxUs}}, on: ["join_key"])
     panels.append(make_stat_panel(
         "Total Warnings",
         f"SELECT COUNT(*) FROM metrics WHERE {session_expr} = {resolved_session_expr} AND stoplight >= 1;",
-        {"h": 4, "w": 5, "x": 0, "y": 0},
+        {"h": 4, "w": 4, "x": 0, "y": 0},
         color="orange",
     ))
     panels.append(make_stat_panel(
         "Red Alerts",
         f"SELECT COUNT(*) FROM metrics WHERE {session_expr} = {resolved_session_expr} AND stoplight = 2;",
-        {"h": 4, "w": 5, "x": 5, "y": 0},
+        {"h": 4, "w": 4, "x": 4, "y": 0},
         color="red",
     ))
     panels.append(make_stat_panel(
         "Yellow Warnings",
         f"SELECT COUNT(*) FROM metrics WHERE {session_expr} = {resolved_session_expr} AND stoplight = 1;",
-        {"h": 4, "w": 5, "x": 10, "y": 0},
+        {"h": 4, "w": 4, "x": 8, "y": 0},
         color="yellow",
     ))
     panels.append(make_stat_panel(
         "Green / OK",
         f"SELECT COUNT(*) FROM metrics WHERE {session_expr} = {resolved_session_expr} AND stoplight = 0;",
-        {"h": 4, "w": 5, "x": 15, "y": 0},
+        {"h": 4, "w": 4, "x": 12, "y": 0},
         color="green",
+    ))
+    # stoplight -1 = signal not in the log, -2 = the metric raised an error.
+    # Neither is green: they are counted here so they cannot hide.
+    panels.append(make_stat_panel(
+        "Not Evaluated / Errors",
+        f"SELECT COUNT(*) FROM metrics WHERE {session_expr} = {resolved_session_expr} AND stoplight < 0;",
+        {"h": 4, "w": 4, "x": 16, "y": 0},
+        color="blue",
     ))
     panels.append(make_influx_stat_panel(
         "Log Duration",
@@ -484,7 +515,7 @@ join(tables: {{min: minUs, max: maxUs}}, on: ["join_key"])
         "gridPos": {"h": 6, "w": 24, "x": 0, "y": 4},
         "targets": [{
             "datasource": PG_DS,
-            "rawSql": f"""SELECT \"group\" AS metric, MAX(stoplight) AS stoplight
+            "rawSql": f"""SELECT \"group\" AS metric, MAX(CASE WHEN stoplight = -2 THEN 1 ELSE stoplight END) AS stoplight
 FROM metrics
 WHERE {session_expr} = {resolved_session_expr}
 GROUP BY \"group\"
@@ -528,20 +559,39 @@ CASE
     WHEN stoplight = 2 THEN 'Critical'
     WHEN stoplight = 1 THEN 'Warning'
     WHEN stoplight = 0 THEN 'OK'
+    WHEN stoplight = -1 THEN 'Not evaluated'
+    WHEN stoplight = -2 THEN 'Error'
     ELSE 'Unknown'
 END AS "Level"
 FROM metrics
-WHERE {session_expr} = {resolved_session_expr} AND stoplight >= 1
+WHERE {session_expr} = {resolved_session_expr} AND (stoplight >= 1 OR stoplight = -2)
 ORDER BY stoplight DESC, "group", metric;''',
         {"h": 8, "w": 24, "x": 0, "y": 10},
     ))
 
+    # Detector events: what happened, on which device, and when in the log.
+    panels.append(make_table_panel(
+        "Events",
+        f'''SELECT ROUND((start_us / 1000000.0)::numeric, 2) AS "t (s)",
+ROUND(((end_us - start_us) / 1000000.0)::numeric, 2) AS "duration (s)",
+COALESCE(device_name, device) AS device, type,
+CASE
+    WHEN severity = 2 THEN 'Critical'
+    WHEN severity = 1 THEN 'Warning'
+    ELSE 'Info'
+END AS "Level",
+detail, file_name
+FROM events
+WHERE {session_expr} = {resolved_session_expr}
+ORDER BY file_name, start_us;''',
+        {"h": 8, "w": 24, "x": 0, "y": 18},
+    ))
+
     # Per-group tables in collapsible rows
-    groups = [
-        "swerve", "flywheel", "turret", "hood",
-        "intake_arm", "intake_wheels", "indexer", "chamber", "power", "imu",
-    ]
-    y = 18
+    # Every group in groups/, so a new group file gets its table without an
+    # edit here (faults and odometry used to be missing from this list).
+    groups = metric_groups()
+    y = 26
     for group in groups:
         nice = group.replace("_", " ").title()
         inner_panels = [make_table_panel(
@@ -551,6 +601,8 @@ CASE
     WHEN stoplight = 2 THEN 'Critical'
     WHEN stoplight = 1 THEN 'Warning'
     WHEN stoplight = 0 THEN 'OK'
+    WHEN stoplight = -1 THEN 'Not evaluated'
+    WHEN stoplight = -2 THEN 'Error'
     ELSE 'Unknown'
 END AS "Level"
 FROM metrics
@@ -915,12 +967,12 @@ from(bucket: "{INFLUX_BUCKET}")
     lhy = y + 1
     lh_panels.append(make_timeseries_panel(
         "Left Hood Current",
-        flux_timeseries("TalonFX", 8, "StatorCurrent"),
+        flux_timeseries(HOOD_TYPES, 8, "StatorCurrent"),
         {"h": 8, "w": 12, "x": 0, "y": lhy}, unit="amp",
     ))
     lh_panels.append(make_timeseries_panel(
         "Left Hood Position",
-        flux_timeseries("TalonFX", 8, "Position"),
+        flux_timeseries(HOOD_TYPES, 8, "Position"),
         {"h": 8, "w": 12, "x": 12, "y": lhy},
     ))
     panels.append(make_row_panel("Left Hood", y, collapsed=True, panels=lh_panels))
@@ -931,12 +983,12 @@ from(bucket: "{INFLUX_BUCKET}")
     rhy = y + 1
     rh_panels.append(make_timeseries_panel(
         "Right Hood Current",
-        flux_timeseries("TalonFX", 9, "StatorCurrent"),
+        flux_timeseries(HOOD_TYPES, 9, "StatorCurrent"),
         {"h": 8, "w": 12, "x": 0, "y": rhy}, unit="amp",
     ))
     rh_panels.append(make_timeseries_panel(
         "Right Hood Position",
-        flux_timeseries("TalonFX", 9, "Position"),
+        flux_timeseries(HOOD_TYPES, 9, "Position"),
         {"h": 8, "w": 12, "x": 12, "y": rhy},
     ))
     panels.append(make_row_panel("Right Hood", y, collapsed=True, panels=rh_panels))

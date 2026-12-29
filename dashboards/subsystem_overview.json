@@ -1338,7 +1338,7 @@
                   "type": "influxdb",
                   "uid": "fffnbhv0kdukgc"
                 },
-                "query": "from(bucket: \"robot-telemetry\")\n  |> range(start: time(v: \"${file_start}\"), stop: time(v: \"${file_end}\"))\n  |> filter(fn: (r) => r._measurement == \"robot_telemetry\")\n  |> filter(fn: (r) => r.device_type == \"TalonFX\")\n  |> filter(fn: (r) => r.device_id == \"8\")\n  |> filter(fn: (r) => r.signal == \"StatorCurrent\")\n  |> filter(fn: (r) => r.file == \"${file}\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> aggregateWindow(every: 200ms, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\"])",
+                "query": "from(bucket: \"robot-telemetry\")\n  |> range(start: time(v: \"${file_start}\"), stop: time(v: \"${file_end}\"))\n  |> filter(fn: (r) => r._measurement == \"robot_telemetry\")\n  |> filter(fn: (r) => r.device_type =~ /^(TalonFXS|TalonFX)$/)\n  |> filter(fn: (r) => r.device_id == \"8\")\n  |> filter(fn: (r) => r.signal == \"StatorCurrent\")\n  |> filter(fn: (r) => r.file == \"${file}\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> aggregateWindow(every: 200ms, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\"])",
                 "refId": "A"
               }
             ],
@@ -1385,7 +1385,7 @@
                   "type": "influxdb",
                   "uid": "fffnbhv0kdukgc"
                 },
-                "query": "from(bucket: \"robot-telemetry\")\n  |> range(start: time(v: \"${file_start}\"), stop: time(v: \"${file_end}\"))\n  |> filter(fn: (r) => r._measurement == \"robot_telemetry\")\n  |> filter(fn: (r) => r.device_type == \"TalonFX\")\n  |> filter(fn: (r) => r.device_id == \"8\")\n  |> filter(fn: (r) => r.signal == \"Position\")\n  |> filter(fn: (r) => r.file == \"${file}\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> aggregateWindow(every: 200ms, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\"])",
+                "query": "from(bucket: \"robot-telemetry\")\n  |> range(start: time(v: \"${file_start}\"), stop: time(v: \"${file_end}\"))\n  |> filter(fn: (r) => r._measurement == \"robot_telemetry\")\n  |> filter(fn: (r) => r.device_type =~ /^(TalonFXS|TalonFX)$/)\n  |> filter(fn: (r) => r.device_id == \"8\")\n  |> filter(fn: (r) => r.signal == \"Position\")\n  |> filter(fn: (r) => r.file == \"${file}\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> aggregateWindow(every: 200ms, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\"])",
                 "refId": "A"
               }
             ],
@@ -1446,7 +1446,7 @@
                   "type": "influxdb",
                   "uid": "fffnbhv0kdukgc"
                 },
-                "query": "from(bucket: \"robot-telemetry\")\n  |> range(start: time(v: \"${file_start}\"), stop: time(v: \"${file_end}\"))\n  |> filter(fn: (r) => r._measurement == \"robot_telemetry\")\n  |> filter(fn: (r) => r.device_type == \"TalonFX\")\n  |> filter(fn: (r) => r.device_id == \"9\")\n  |> filter(fn: (r) => r.signal == \"StatorCurrent\")\n  |> filter(fn: (r) => r.file == \"${file}\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> aggregateWindow(every: 200ms, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\"])",
+                "query": "from(bucket: \"robot-telemetry\")\n  |> range(start: time(v: \"${file_start}\"), stop: time(v: \"${file_end}\"))\n  |> filter(fn: (r) => r._measurement == \"robot_telemetry\")\n  |> filter(fn: (r) => r.device_type =~ /^(TalonFXS|TalonFX)$/)\n  |> filter(fn: (r) => r.device_id == \"9\")\n  |> filter(fn: (r) => r.signal == \"StatorCurrent\")\n  |> filter(fn: (r) => r.file == \"${file}\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> aggregateWindow(every: 200ms, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\"])",
                 "refId": "A"
               }
             ],
@@ -1493,7 +1493,7 @@
                   "type": "influxdb",
                   "uid": "fffnbhv0kdukgc"
                 },
-                "query": "from(bucket: \"robot-telemetry\")\n  |> range(start: time(v: \"${file_start}\"), stop: time(v: \"${file_end}\"))\n  |> filter(fn: (r) => r._measurement == \"robot_telemetry\")\n  |> filter(fn: (r) => r.device_type == \"TalonFX\")\n  |> filter(fn: (r) => r.device_id == \"9\")\n  |> filter(fn: (r) => r.signal == \"Position\")\n  |> filter(fn: (r) => r.file == \"${file}\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> aggregateWindow(every: 200ms, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\"])",
+                "query": "from(bucket: \"robot-telemetry\")\n  |> range(start: time(v: \"${file_start}\"), stop: time(v: \"${file_end}\"))\n  |> filter(fn: (r) => r._measurement == \"robot_telemetry\")\n  |> filter(fn: (r) => r.device_type =~ /^(TalonFXS|TalonFX)$/)\n  |> filter(fn: (r) => r.device_id == \"9\")\n  |> filter(fn: (r) => r.signal == \"Position\")\n  |> filter(fn: (r) => r.file == \"${file}\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> aggregateWindow(every: 200ms, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\"])",
                 "refId": "A"
               }
             ],
