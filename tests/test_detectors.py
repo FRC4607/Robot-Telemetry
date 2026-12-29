@@ -57,6 +57,15 @@ def test_sticky_fault_counts_only_when_it_becomes_set(healthy):
     assert [(e.device, e.start_us) for e in sticky] == [("TalonFX-23", 12_000_000)]
 
 
+def test_sensor_flag_during_boot_is_a_warning_but_critical_when_enabled(healthy):
+    # RemoteSensorDataInvalid is commonly set until the remote sensor is seen at boot.
+    set_flag(healthy, "/Fault_RemoteSensorDataInvalid", 0.0, 1.0, FL_DRIVE)              # disabled
+    set_flag(healthy, "/Fault_RemoteSensorDataInvalid", 10.0, 10.5, "Phoenix6/TalonFX-22/")  # enabled
+    set_flag(healthy, "/Fault_Hardware", 0.0, 1.0, "Phoenix6/TalonFX-0/")                # never capped
+    by_device = {e.device: e.severity for e in det.fault_flag_events(healthy.dataframe())}
+    assert by_device == {"TalonFX-23": 1, "TalonFX-22": 2, "TalonFX-0": 2}
+
+
 def test_routine_flags_are_informational(healthy):
     ts = times(0, 30, 4)
     healthy.add(FL_DRIVE + "Fault_StatorCurrLimit", ts, (ts >= 5e6) & (ts < 6e6), "boolean")

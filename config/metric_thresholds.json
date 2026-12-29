@@ -119,7 +119,16 @@
       "message": "Enabled seconds in the log, from RobotEnable. Reported for on-field logs; a short enabled time suggests the robot or its code stopped mid-match.",
       "warning": 140.0,
       "critical": 110.0
-    }
+    },
+    "warning_when_disabled": [
+      "RemoteSensorDataInvalid",
+      "RemoteSensorReset",
+      "RemoteSensorPosOverflow",
+      "FusedSensorOutOfSync",
+      "Undervoltage",
+      "UnstableSupplyV"
+    ],
+    "warning_when_disabled_message": "These flags are at most a warning when the whole event happens while the robot is disabled (boot, bench power). While enabled they keep the severity from flag_severity."
   },
   "flywheel": {
     "avg_current": {

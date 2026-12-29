@@ -75,8 +75,14 @@ def _detect_fault_flags(df: pd.DataFrame) -> List[Event]:
     CANcoder and Pigeon 2 without a per-type list.  Sticky faults produce an
     event only when they become set during the log; a sticky flag that was
     already set at the first sample is history from before this log.
+
+    Flags listed in faults.warning_when_disabled (remote-sensor and supply
+    flags that are commonly set while a robot boots or sits disabled) are at
+    most a warning when the whole event lies in disabled time.  That needs
+    RobotEnable in the log; without it the full severity applies.
     """
     enabled = sg.enabled_windows(df)
+    disabled_cap = set(get_threshold("faults.warning_when_disabled", []) or [])
     events: List[Event] = []
     for key in sorted(get_keys_cached(df)):
         m = _FAULT_KEY_RE.match(str(key))
@@ -90,14 +96,19 @@ def _detect_fault_flags(df: pd.DataFrame) -> List[Event]:
         if sticky and intervals and intervals[0][0] == int(series.index[0]):
             intervals = intervals[1:]
         severity = fault_severity(flag)
+        capped = flag in disabled_cap
         for start, end in intervals:
             when = ""
+            event_severity = severity
             if enabled is not None:
-                when = " while enabled" if sg.in_windows(start, enabled) else " while disabled"
+                touches_enabled = bool(sg.clip_intervals([(start, end)], enabled))
+                when = " while enabled" if touches_enabled else " while disabled"
+                if capped and not touches_enabled:
+                    event_severity = min(severity, 1)
             kind = "sticky" if sticky else "fault"
             events.append(Event(
                 type=f"{kind}:{flag}", device=device, start_us=start, end_us=end,
-                severity=severity,
+                severity=event_severity,
                 detail=f"{flag} set at {sg.fmt_time(start)}{when}"
                        + ("" if sticky else f" for {(end - start) / US:.2f}s"),
             ))
