@@ -11,7 +11,13 @@
     "moving_velocity_abs_min": 0.01,
     "moving_velocity_abs_min_message": "Minimum absolute velocity used to filter out stationary samples for correlation checks.",
     "min_active_samples": 10,
-    "min_active_samples_message": "Minimum number of active samples required before evaluating a metric to avoid noisy decisions."
+    "min_active_samples_message": "Minimum number of active samples required before evaluating a metric to avoid noisy decisions.",
+    "current_window_s": 0.2,
+    "current_window_s_message": "Averaging window in seconds for max-current checks. Replaces the old 50-sample window, which was 0.2 s at 250 Hz but 12.5 s at 4 Hz.",
+    "voltage_window_s": 0.1,
+    "voltage_window_s_message": "Averaging window in seconds for minimum supply-voltage checks.",
+    "edge_window_s": 1.0,
+    "edge_window_s_message": "Seconds of data averaged for starting / ending voltage."
   },
   "chamber": {
     "avg_current": {
@@ -25,30 +31,94 @@
       "critical": 5.0
     }
   },
+  "devices": {
+    "frame_gap": {
+      "message": "A device frame gap is a silence longer than max(min_gap_s, periods x that device's median frame period). Gaps of critical_s or longer, or followed within boot_after_s by a restart flag, are critical. A device silent for the last end_of_log_s of a log counts as a gap to the end.",
+      "min_gap_s": 0.1,
+      "periods": 5,
+      "critical_s": 0.5,
+      "boot_after_s": 2.0,
+      "end_of_log_s": 0.5
+    },
+    "bus_dropout": {
+      "message": "A span where at least this fraction of the devices in the log are silent together is one bus dropout.",
+      "device_fraction": 0.8
+    },
+    "gaps_per_enabled_minute": {
+      "message": "Frame gaps per enabled minute across all devices; a rising value points at an intermittent connector.",
+      "warning": 1.0,
+      "critical": 5.0
+    }
+  },
   "faults": {
     "log_duration_s": {
       "message": "Total captured wpilog duration in seconds. Short logs often indicate reboot/restart or partial recording.",
       "warning": 140.0,
       "critical": 110.0
     },
-    "brownout_count_pct": {
-      "message": "Worst per-device percentage of samples with bridge brownout fault active.",
-      "warning": 5.0,
-      "critical": 15.0
-    },
     "brownout_devices_count": {
-      "message": "Number of TalonFX devices that experienced at least one bridge brownout fault sample.",
-      "warning": 10,
-      "critical": 14
+      "message": "Number of devices with at least one bridge brownout event. Any device is critical.",
+      "warning": 0,
+      "critical": 0
     },
-    "overtemp_fault_pct": {
-      "message": "Worst per-device percentage of samples with overtemperature fault active (no warning tier, only critical).",
-      "critical": 5.0
+    "brownout_events": {
+      "message": "Bridge brownout fault events (rising edges, live or sticky) summed over all devices. Any event is critical.",
+      "warning": 0,
+      "critical": 0
     },
-    "remote_sensor_fault_pct": {
-      "message": "Worst per-device percentage of samples with remote sensor invalid fault; indicates sensor/CAN reliability issues.",
-      "warning": 45.0,
-      "critical": 60.0
+    "flag_severity": {
+      "message": "Severity per Phoenix 6 Fault_<name> flag when it becomes set: 2 critical, 1 warning, 0 informational (listed, not counted). 'default' applies to flags not named here. Limit and current-limit flags fire in normal operation and are informational.",
+      "default": 1,
+      "BridgeBrownout": 2,
+      "Undervoltage": 2,
+      "BootDuringEnable": 2,
+      "Hardware": 2,
+      "DeviceTemp": 2,
+      "ProcTemp": 2,
+      "RemoteSensorDataInvalid": 2,
+      "RemoteSensorPosOverflow": 1,
+      "RemoteSensorReset": 1,
+      "FusedSensorOutOfSync": 2,
+      "BadMagnet": 2,
+      "HallSensorMissing": 2,
+      "DriveDisabledHallSensor": 2,
+      "BridgeShort": 2,
+      "MotorTempSensorMissing": 1,
+      "MotorTempSensorTooHot": 2,
+      "UnstableSupplyV": 1,
+      "OverSupplyV": 1,
+      "StatorCurrLimit": 0,
+      "SupplyCurrLimit": 0,
+      "ForwardSoftLimit": 0,
+      "ReverseSoftLimit": 0,
+      "ForwardHardLimit": 0,
+      "ReverseHardLimit": 0,
+      "UnlicensedFeatureInUse": 1,
+      "UsingFusedCANcoderWhileUnlicensed": 1,
+      "MissingDifferentialFX": 1,
+      "MissingSoftLimitRemote": 1,
+      "MissingHardLimitRemote": 1,
+      "StaticBrakeDisabled": 0
+    },
+    "power_loss_cluster": {
+      "message": "Restart evidence (UpTime reset or BootDuringEnable) on at least min_devices devices within window_s is reported as one upstream power-loss event.",
+      "window_s": 0.5,
+      "min_devices": 3
+    },
+    "stall": {
+      "message": "Stall or lost rotor feedback: velocity exactly 0 for hold_s while stator current and applied voltage exceed these values.",
+      "min_stator_current_a": 10.0,
+      "min_motor_voltage_v": 2.0,
+      "hold_s": 0.25
+    },
+    "setpoints": {
+      "message": "Swerve module speed targets above module_speed_factor x speed-at-12V are flagged as out of range.",
+      "module_speed_factor": 1.1
+    },
+    "enabled_time_s": {
+      "message": "Enabled seconds in the log, from RobotEnable. Reported for on-field logs; a short enabled time suggests the robot or its code stopped mid-match.",
+      "warning": 140.0,
+      "critical": 110.0
     }
   },
   "flywheel": {
@@ -131,16 +201,24 @@
   "odometry": {
     "total_distance_m_warning_below": 5.0,
     "total_distance_m_warning_below_message": "Warn if total odometry distance traveled is below this value (meters), which may indicate limited motion/log quality.",
-    "odo_update_worst_ms": {
-      "message": "Worst observed odometry update period in milliseconds; larger values indicate timing stalls.",
-      "warning": 12.0,
-      "critical": 20.0
-    },
     "swerve_tracking_rms_mps": {
       "message": "RMS module speed tracking error (actual vs target) in meters per second during commanded motion.",
       "warning": 1.5,
       "critical": 3.0
-    }
+    },
+    "odo_update_p99_ms": {
+      "message": "99th percentile odometry update period in milliseconds. Replaces the single worst sample, which fired on one hiccup.",
+      "warning": 12.0,
+      "critical": 20.0
+    },
+    "odo_stall": {
+      "message": "An odometry period above period_factor x the median period is a stall. More than 'warning' / 'critical' stalls per log changes the light.",
+      "period_factor": 3.0,
+      "warning": 5,
+      "critical": 50
+    },
+    "pose_reset_speed_factor": 2.0,
+    "pose_reset_speed_factor_message": "A pose step implying more than this factor x speed-at-12V is treated as a pose reset (vision correction) and left out of distance and speed."
   },
   "power": {
     "starting_voltage": {
@@ -154,15 +232,30 @@
       "critical": 9.0
     },
     "min_voltage": {
-      "message": "Minimum smoothed bus voltage observed during the run.",
-      "warning": 6.5,
-      "critical": 6.0
+      "message": "Minimum bus voltage averaged over shared.voltage_window_s. The roboRIO browns out at 6.3 V in this robot's code, so warning and critical sit above that.",
+      "warning": 8.0,
+      "critical": 7.0
     },
     "max_total_current": {
       "message": "Maximum smoothed sum of Talon supply current across all devices.",
       "warning": 200.0,
       "critical": 250.0
-    }
+    },
+    "low_voltage": {
+      "message": "Bus voltage dip detection while enabled: a dip is any span below warning_v; it is critical once the voltage has stayed below critical_v for critical_hold_s.",
+      "warning_v": 8.0,
+      "critical_v": 7.0,
+      "critical_hold_s": 0.1
+    },
+    "seconds_below_warning": {
+      "message": "Total enabled seconds with bus voltage below power.low_voltage.warning_v.",
+      "warning": 0.5,
+      "critical": 3.0
+    },
+    "bus_grid_s": 0.02,
+    "bus_grid_s_message": "Time step of the common grid that per-device supply voltage and current are resampled onto.",
+    "resample_max_gap_s": 1.0,
+    "resample_max_gap_s_message": "A device contributes nothing to the bus voltage / total current across a gap in its own data longer than this."
   },
   "swerve": {
     "drive": {
@@ -190,9 +283,9 @@
       }
     },
     "min_supply_voltage": {
-      "message": "Minimum smoothed module supply voltage; low values suggest brownout-like events.",
-      "warning": 6.5,
-      "critical": 6.0
+      "message": "Minimum module supply voltage averaged over shared.voltage_window_s.",
+      "warning": 8.0,
+      "critical": 7.0
     },
     "encoder_alignment_corr": {
       "message": "Correlation between steer Talon and CANcoder velocity; lower values indicate sensor/alignment mismatch.",

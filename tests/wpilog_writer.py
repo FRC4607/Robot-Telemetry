@@ -57,6 +57,15 @@ class SyntheticLog:
         ]
         return self
 
+    def override(self, key_suffix: str, t0_s: float, t1_s: float, value, key_prefix: str = "") -> "SyntheticLog":
+        """Replace the value of every sample in [t0, t1) on keys matching prefix + ... + suffix."""
+        lo, hi = int(t0_s * 1e6), int(t1_s * 1e6)
+        self._samples = [
+            (t, k, value) if (k.endswith(key_suffix) and k.startswith(key_prefix) and lo <= t < hi) else (t, k, v)
+            for (t, k, v) in self._samples
+        ]
+        return self
+
     def remove_keys(self, key_prefix: str) -> "SyntheticLog":
         self._samples = [s for s in self._samples if not s[1].startswith(key_prefix)]
         for k in [k for k in self._types if k.startswith(key_prefix)]:

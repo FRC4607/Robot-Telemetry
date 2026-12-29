@@ -41,7 +41,7 @@ def healthy_log(duration_s: float = MATCH_SECONDS, fault_type: str = "boolean") 
     for dev in EXPECTED_DEVICES:
         prefix = f"Phoenix6/{dev.log_types[0]}-{dev.can_id}/"
         if dev.kind == "motor":
-            current = np.where(enabled_fast, 12.0, 0.0)
+            current = np.where(enabled_fast, 8.0, 0.0)
             log.add(prefix + "StatorCurrent", fast, current)
             log.add(prefix + "SupplyCurrent", fast, current * 0.5)
             log.add(prefix + "MotorVoltage", fast, np.where(enabled_fast, 6.0, 0.0))
@@ -74,11 +74,27 @@ def _add_flag(log: SyntheticLog, key: str, ts, fault_type: str):
         log.add(key, ts, [0] * len(ts), fault_type)
 
 
-def set_flag(log: SyntheticLog, key: str, t0_s: float, t1_s: float, hz: float = 4.0):
-    """Overwrite a boolean flag as True for [t0, t1)."""
-    log.remove_window(key, t0_s, t1_s)
-    ts = times(t0_s, t1_s, hz)
-    log.add(key, ts, [True] * len(ts), "boolean")
+def set_flag(log: SyntheticLog, key_suffix: str, t0_s: float, t1_s: float, key_prefix: str = "Phoenix6/"):
+    """Set a fault flag for [t0, t1) on every matching key (boolean or integer typed)."""
+    log.override(key_suffix, t0_s, t1_s, 1, key_prefix)
+
+
+def run_group(name: str, df):
+    """Evaluate one metric group file exactly as run.py loads it; returns {metric: (severity, text)}."""
+    import importlib.util
+
+    path = os.path.join(REPO_ROOT, "groups", f"{name}.py")
+    spec = importlib.util.spec_from_file_location(f"group_{name}", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return {metric: fn(df) for metric, fn in module.defineMetrics().items()}
+
+
+def group_names():
+    return sorted(
+        f[:-3] for f in os.listdir(os.path.join(REPO_ROOT, "groups"))
+        if f.endswith(".py") and not f.startswith("_")
+    )
 
 
 @pytest.fixture
