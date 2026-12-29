@@ -13,6 +13,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from config.device_map import pigeon_key
 from config.metric_thresholds import get_threshold, high_is_bad
 from metric_cache import get_numeric_cached
+from analysis.common import current_window_s, missing, voltage_window_s
+from analysis.signals import smoothed_max, smoothed_min
 
 pd.options.mode.chained_assignment = None
 
@@ -33,7 +35,7 @@ def ProcessYawNormality(df: pd.DataFrame) -> Tuple[int, str]:
     key = pigeon_key("AngularVelocityZWorld")
     data = _get_numeric(df, key)
     if data.empty:
-        return -1, "metric_not_implemented"
+        return missing(df, key)
 
     # Subsample if too large for Shapiro-Wilk (max 5000)
     sample = data.sample(n=min(5000, len(data)), random_state=42) if len(data) > 5000 else data
@@ -47,8 +49,10 @@ def ProcessYawDrift(df: pd.DataFrame) -> Tuple[int, str]:
     Looks at periods where angular velocity is very low to detect gyro bias."""
     yaw_rate_key = pigeon_key("AngularVelocityZWorld")
     yaw_rate = _get_numeric(df, yaw_rate_key)
-    if yaw_rate.empty or len(yaw_rate) < 100:
-        return -1, "metric_not_implemented"
+    if yaw_rate.empty:
+        return missing(df, yaw_rate_key)
+    if len(yaw_rate) < 100:
+        return -1, "insufficient_data"
 
     # Filter to "stationary" periods: angular velocity < 2 deg/s
     stationary = yaw_rate[yaw_rate.abs() < 2.0]
@@ -70,7 +74,7 @@ def ProcessMaxAngularVelocity(df: pd.DataFrame) -> Tuple[int, str]:
     key = pigeon_key("AngularVelocityZWorld")
     data = _get_numeric(df, key)
     if data.empty:
-        return -1, "metric_not_implemented"
+        return missing(df, key)
 
     max_val = float(data.abs().max())
     return 0, f"{max_val:.1f} deg/s"

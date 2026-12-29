@@ -16,6 +16,8 @@ from config.device_map import (
 )
 from config.metric_thresholds import get_threshold, high_is_bad, low_is_bad
 from metric_cache import get_numeric_cached
+from analysis.common import current_window_s, missing, voltage_window_s
+from analysis.signals import smoothed_max, smoothed_min
 
 pd.options.mode.chained_assignment = None
 
@@ -83,12 +85,10 @@ def _max_current(df: pd.DataFrame, device_id: int, role: str) -> Tuple[int, str]
     key = talon_key(device_id, "StatorCurrent")
     data = _get_numeric(df, key)
     if data.empty:
-        return -1, "metric_not_implemented"
-    window = min(50, len(data))
-    if window < 2:
+        return missing(df, key)
+    if len(data) < 2:
         return -1, "insufficient_data"
-    smoothed = np.convolve(data.to_numpy(), np.ones(window) / window, "valid")
-    max_val = float(smoothed.max())
+    max_val = smoothed_max(data, current_window_s())
     yellow, red = CURRENT_THRESHOLDS[role]["max"]
     stoplight = high_is_bad(max_val, yellow, red)
     return stoplight, f"{max_val:.1f} A"
@@ -100,7 +100,7 @@ def _avg_current(df: pd.DataFrame, device_id: int, role: str) -> Tuple[int, str]
     currents = _get_numeric(df, curr_key)
     voltages = _get_numeric(df, volt_key)
     if currents.empty:
-        return -1, "metric_not_implemented"
+        return missing(df, curr_key)
     if not voltages.empty:
         combined = pd.DataFrame({"curr": currents, "volt": voltages}).interpolate(
             limit_direction="both"
@@ -121,14 +121,12 @@ def _min_supply_voltage(df: pd.DataFrame, device_id: int) -> Tuple[int, str]:
     key = talon_key(device_id, "SupplyVoltage")
     data = _get_numeric(df, key)
     if data.empty:
-        return -1, "metric_not_implemented"
-    window = min(10, len(data))
-    if window < 2:
+        return missing(df, key)
+    if len(data) < 2:
         return -1, "insufficient_data"
-    smoothed = np.convolve(data.to_numpy(), np.ones(window) / window, "valid")
-    min_val = float(smoothed.min())
-    warning = float(get_threshold("swerve.min_supply_voltage.warning", 6.5))
-    critical = float(get_threshold("swerve.min_supply_voltage.critical", 6.0))
+    min_val = smoothed_min(data, voltage_window_s())
+    warning = float(get_threshold("swerve.min_supply_voltage.warning", 8.0))
+    critical = float(get_threshold("swerve.min_supply_voltage.critical", 7.0))
     stoplight = low_is_bad(min_val, warning, critical)
     return stoplight, f"{min_val:.2f} V"
 
@@ -137,7 +135,7 @@ def _max_velocity(df: pd.DataFrame, device_id: int) -> Tuple[int, str]:
     key = talon_key(device_id, "Velocity")
     data = _get_numeric(df, key)
     if data.empty:
-        return -1, "metric_not_implemented"
+        return missing(df, key)
     max_val = float(data.abs().max())
     return 0, f"{max_val:.1f} rot/s"
 
@@ -172,7 +170,7 @@ def _steer_position_error(df: pd.DataFrame, device_id: int) -> Tuple[int, str]:
     err = _get_numeric(df, talon_key(device_id, "ClosedLoopError"))
     ref = _get_numeric(df, talon_key(device_id, "ClosedLoopReference"))
     if err.empty or ref.empty:
-        return -1, "no data (needs licensed owlet)"
+        return missing(df, talon_key(device_id, "ClosedLoopError"), talon_key(device_id, "ClosedLoopReference"), note="needs a Pro-licensed log")
     combined = pd.DataFrame({"err": err, "ref": ref}).interpolate(limit_direction="both").dropna()
     ref_diff = combined["ref"].diff().abs()
     active = combined[ref_diff > 0.0001]

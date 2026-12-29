@@ -18,6 +18,8 @@ from config.device_map import (
 )
 from config.metric_thresholds import get_threshold, high_is_bad
 from metric_cache import get_numeric_cached
+from analysis.common import current_window_s, missing, voltage_window_s
+from analysis.signals import smoothed_max, smoothed_min
 
 pd.options.mode.chained_assignment = None
 
@@ -70,12 +72,10 @@ def _max_current(df: pd.DataFrame, device_id: int, max_amperage: float) -> Tuple
     key = talon_key(device_id, "StatorCurrent")
     data = _get_numeric(df, key)
     if data.empty:
-        return -1, "metric_not_implemented"
-    window = min(50, len(data))
-    if window < 2:
+        return missing(df, key)
+    if len(data) < 2:
         return -1, "insufficient_data"
-    smoothed = np.convolve(data.to_numpy(), np.ones(window) / window, "valid")
-    max_val = float(smoothed.max())
+    max_val = smoothed_max(data, current_window_s())
     warn_ratio = float(get_threshold("shared.max_current_warning_ratio", 0.75))
     stoplight = high_is_bad(max_val, max_amperage * warn_ratio, max_amperage)
     return stoplight, f"{max_val:.1f} A"
@@ -87,7 +87,7 @@ def _avg_current(df: pd.DataFrame, device_id: int) -> Tuple[int, str]:
     currents = _get_numeric(df, curr_key)
     voltages = _get_numeric(df, volt_key)
     if currents.empty:
-        return -1, "metric_not_implemented"
+        return missing(df, curr_key)
     if not voltages.empty:
         combined = pd.DataFrame({"curr": currents, "volt": voltages}).interpolate(
             limit_direction="both"
@@ -109,7 +109,7 @@ def _max_velocity(df: pd.DataFrame, device_id: int) -> Tuple[int, str]:
     key = talon_key(device_id, "Velocity")
     data = _get_numeric(df, key)
     if data.empty:
-        return -1, "metric_not_implemented"
+        return missing(df, key)
     max_val = float(data.abs().max())
     return 0, f"{max_val:.1f} rot/s"
 
@@ -118,7 +118,7 @@ def _follower_agreement(df: pd.DataFrame, leader_id: int, follower_id: int) -> T
     leader_vel = _get_numeric(df, talon_key(leader_id, "Velocity"))
     follower_vel = _get_numeric(df, talon_key(follower_id, "Velocity"))
     if leader_vel.empty or follower_vel.empty:
-        return -1, "metric_not_implemented"
+        return missing(df, talon_key(leader_id, "Velocity"), talon_key(follower_id, "Velocity"))
     combined = pd.DataFrame({"leader": leader_vel, "follower": follower_vel}).interpolate(
         limit_direction="both"
     ).dropna()
@@ -142,7 +142,7 @@ def _velocity_error(df: pd.DataFrame, device_id: int) -> Tuple[int, str]:
     err = _get_numeric(df, talon_key(device_id, "ClosedLoopError"))
     ref = _get_numeric(df, talon_key(device_id, "ClosedLoopReference"))
     if err.empty or ref.empty:
-        return -1, "no data (needs licensed owlet)"
+        return missing(df, talon_key(device_id, "ClosedLoopError"), talon_key(device_id, "ClosedLoopReference"), note="needs a Pro-licensed log")
     combined = pd.DataFrame({"err": err, "ref": ref}).interpolate(limit_direction="both").dropna()
     active_ref_min = float(get_threshold("shared.active_ref_abs_min", 1.0))
     active = combined[combined["ref"].abs() > active_ref_min]

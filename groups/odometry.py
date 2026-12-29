@@ -8,10 +8,12 @@ from typing import Callable, Dict, Tuple
 import pandas as pd
 import numpy as np
 import sys, os
-from config.metric_thresholds import get_threshold, high_is_bad
-from metric_cache import get_array_cached, get_numeric_cached
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from config.device_map import SWERVE_SPEED_AT_12V
+from config.metric_thresholds import get_threshold, high_is_bad
+from metric_cache import get_array_cached, get_array_series_cached, get_numeric_cached
+from analysis.signals import smoothed_max
 
 pd.options.mode.chained_assignment = None
 
@@ -34,74 +36,85 @@ def defineMetrics() -> Dict[str, Callable[[pd.DataFrame], Tuple[int, str]]]:
     }
 
 
-def _total_distance(df: pd.DataFrame) -> Tuple[int, str]:
-    """Total distance traveled on the field from odometry pose (meters)."""
-    poses = _get_array(df, "DriveState/Pose")
-    if len(poses) < 2:
-        return -1, "metric_not_implemented"
+def _pose_steps(df: pd.DataFrame):
+    """Per-step distance (m), dt (s), speed (m/s) and a mask of pose resets.
 
-    total = 0.0
-    prev = poses[0]
-    for pose in poses[1:]:
-        if len(pose) >= 2 and len(prev) >= 2:
-            dx = pose[0] - prev[0]
-            dy = pose[1] - prev[1]
-            total += np.sqrt(dx * dx + dy * dy)
-        prev = pose
+    Speeds use the real time between pose samples, not an assumed 4 ms.  A
+    step that implies more than pose_reset_speed_factor x the drivetrain's top
+    speed is a pose reset (vision correction or resetPose), not motion.
+    """
+    series = get_array_series_cached(df, "DriveState/Pose")
+    poses = [p for p in series.to_numpy() if len(p) >= 2]
+    if len(poses) < 2:
+        return None
+    ts = np.array([t for t, p in zip(series.index.to_numpy(), series.to_numpy()) if len(p) >= 2], dtype=np.int64)
+    xy = np.array([[p[0], p[1]] for p in poses], dtype=float)
+    dist = np.hypot(np.diff(xy[:, 0]), np.diff(xy[:, 1]))
+    dt = np.diff(ts) / 1_000_000.0
+    with np.errstate(divide="ignore", invalid="ignore"):
+        speed = np.where(dt > 0, dist / dt, np.inf)
+    factor = float(get_threshold("odometry.pose_reset_speed_factor", 2.0))
+    reset = ~np.isfinite(speed) | (speed > factor * SWERVE_SPEED_AT_12V)
+    reset &= dist > 0
+    return ts[1:], dist, speed, reset
+
+
+def _total_distance(df: pd.DataFrame) -> Tuple[int, str]:
+    """Total distance traveled on the field from odometry pose (meters), pose resets excluded."""
+    steps = _pose_steps(df)
+    if steps is None:
+        return -1, "signal not in log: DriveState/Pose"
+    _, dist, _, reset = steps
+    total = float(dist[~reset].sum())
 
     # A normal match has roughly 20-80m of movement
     warning_below = float(get_threshold("odometry.total_distance_m_warning_below", 5.0))
     stoplight = 1 if total < warning_below else 0
-    return stoplight, f"{total:.1f} m"
+    resets = int(reset.sum())
+    return stoplight, f"{total:.1f} m" + (f" ({resets} pose reset(s) excluded)" if resets else "")
 
 
 def _max_robot_speed(df: pd.DataFrame) -> Tuple[int, str]:
-    """Maximum instantaneous robot speed on the field (m/s) from pose deltas."""
-    poses = _get_array(df, "DriveState/Pose")
-    if len(poses) < 10:
-        return -1, "metric_not_implemented"
-
-    # Estimate speed from consecutive poses
-    # Pose is logged at ~250 Hz (OdometryPeriod ~4ms)
-    speeds = []
-    for i in range(1, len(poses)):
-        if len(poses[i]) >= 2 and len(poses[i - 1]) >= 2:
-            dx = poses[i][0] - poses[i - 1][0]
-            dy = poses[i][1] - poses[i - 1][1]
-            dist = np.sqrt(dx * dx + dy * dy)
-            # Assume ~4ms between samples (250 Hz)
-            speed = dist / 0.004
-            speeds.append(speed)
-
-    if not speeds:
+    """Maximum robot speed on the field (m/s) from pose deltas, averaged over the current window."""
+    steps = _pose_steps(df)
+    if steps is None or len(steps[0]) < 10:
+        return -1, "signal not in log: DriveState/Pose" if steps is None else "insufficient_data"
+    ts, _, speed, reset = steps
+    moving = pd.Series(speed[~reset], index=ts[~reset])
+    if len(moving) < 2:
         return -1, "insufficient_data"
-
-    # Smooth to avoid noise spikes
-    arr = np.array(speeds)
-    window = min(50, len(arr))
-    if window < 2:
-        return -1, "insufficient_data"
-    smoothed = np.convolve(arr, np.ones(window) / window, "valid")
-    max_speed = float(smoothed.max())
-
+    max_speed = smoothed_max(moving, float(get_threshold("shared.current_window_s", 0.2)))
     return 0, f"{max_speed:.2f} m/s"
 
 
 def _odo_update_rate(df: pd.DataFrame) -> Tuple[int, str]:
-    """Average and worst-case odometry update period (ms)."""
+    """Odometry update period: average rate, 99th percentile and stall count.
+
+    Judged on the 99th percentile and on the number of stalls (periods above
+    period_factor x the median), not on the single worst sample, which fires
+    on one scheduler hiccup.
+    """
     data = _get_numeric(df, "DriveState/OdometryPeriod")
-    if data.empty or len(data) < 10:
-        return -1, "metric_not_implemented"
+    if data.empty:
+        return -1, "signal not in log: DriveState/OdometryPeriod"
+    if len(data) < 10:
+        return -1, "insufficient_data"
 
-    avg_ms = float(data.mean()) * 1000
-    max_ms = float(data.max()) * 1000
+    periods_ms = data.to_numpy() * 1000
+    avg_ms = float(periods_ms.mean())
+    p99_ms = float(np.percentile(periods_ms, 99))
+    max_ms = float(periods_ms.max())
     avg_hz = 1000.0 / avg_ms if avg_ms > 0 else 0
+    factor = float(get_threshold("odometry.odo_stall.period_factor", 3.0))
+    stalls = int((periods_ms > factor * float(np.median(periods_ms))).sum())
 
-    # Nominal is 250 Hz (4ms). Yellow if worst case exceeds 10ms, red if >20ms
-    warning = float(get_threshold("odometry.odo_update_worst_ms.warning", 12.0))
-    critical = float(get_threshold("odometry.odo_update_worst_ms.critical", 20.0))
-    stoplight = high_is_bad(max_ms, warning, critical)
-    return stoplight, f"{avg_hz:.0f} Hz avg, {max_ms:.1f} ms worst"
+    warning = float(get_threshold("odometry.odo_update_p99_ms.warning", 12.0))
+    critical = float(get_threshold("odometry.odo_update_p99_ms.critical", 20.0))
+    stoplight = high_is_bad(p99_ms, warning, critical)
+    stall_warning = float(get_threshold("odometry.odo_stall.warning", 5))
+    stall_critical = float(get_threshold("odometry.odo_stall.critical", 50))
+    stoplight = max(stoplight, high_is_bad(float(stalls), stall_warning, stall_critical))
+    return stoplight, f"{avg_hz:.0f} Hz avg, p99 {p99_ms:.1f} ms, {stalls} stall(s), worst {max_ms:.1f} ms"
 
 
 def _swerve_tracking_error(df: pd.DataFrame) -> Tuple[int, str]:
@@ -114,7 +127,7 @@ def _swerve_tracking_error(df: pd.DataFrame) -> Tuple[int, str]:
     states = _get_array(df, "DriveState/ModuleStates")
     targets = _get_array(df, "DriveState/ModuleTargets")
     if len(states) < 10 or len(targets) < 10:
-        return -1, "metric_not_implemented"
+        return -1, "signal not in log: DriveState/ModuleStates or ModuleTargets"
 
     n = min(len(states), len(targets))
     speed_errors = []

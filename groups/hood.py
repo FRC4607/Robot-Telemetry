@@ -1,7 +1,11 @@
 """
 Hood metrics for FRC 4607, 2026 (second robot).
-Left Hood: TalonFX ID 8, Right Hood: TalonFX ID 9.
+Left Hood: TalonFXS ID 8, Right Hood: TalonFXS ID 9.
 kMaxAmperage=80.
+
+The hoods are TalonFXS controllers.  Keys are resolved against the log
+(Phoenix6/TalonFXS-8/... first, Phoenix6/TalonFX-8/... as a fallback), because
+the prefix owlet writes for a TalonFXS has not been confirmed on a real log.
 """
 
 from typing import Callable, Dict, Tuple
@@ -17,6 +21,8 @@ from config.device_map import (
 )
 from config.metric_thresholds import get_threshold, high_is_bad
 from metric_cache import get_numeric_cached
+from analysis.common import current_window_s, missing, motor_key, voltage_window_s
+from analysis.signals import smoothed_max, smoothed_min
 
 pd.options.mode.chained_assignment = None
 
@@ -49,27 +55,25 @@ def defineMetrics() -> Dict[str, Callable[[pd.DataFrame], Tuple[int, str]]]:
 
 
 def _max_current(df: pd.DataFrame, device_id: int, max_amperage: float) -> Tuple[int, str]:
-    key = talon_key(device_id, "StatorCurrent")
+    key = motor_key(df, device_id, "StatorCurrent")
     data = _get_numeric(df, key)
     if data.empty:
-        return -1, "metric_not_implemented"
-    window = min(50, len(data))
-    if window < 2:
+        return missing(df, key)
+    if len(data) < 2:
         return -1, "insufficient_data"
-    smoothed = np.convolve(data.to_numpy(), np.ones(window) / window, "valid")
-    max_val = float(smoothed.max())
+    max_val = smoothed_max(data, current_window_s())
     warn_ratio = float(get_threshold("shared.max_current_warning_ratio", 0.75))
     stoplight = high_is_bad(max_val, max_amperage * warn_ratio, max_amperage)
     return stoplight, f"{max_val:.1f} A"
 
 
 def _avg_current(df: pd.DataFrame, device_id: int) -> Tuple[int, str]:
-    curr_key = talon_key(device_id, "StatorCurrent")
-    volt_key = talon_key(device_id, "MotorVoltage")
+    curr_key = motor_key(df, device_id, "StatorCurrent")
+    volt_key = motor_key(df, device_id, "MotorVoltage")
     currents = _get_numeric(df, curr_key)
     voltages = _get_numeric(df, volt_key)
     if currents.empty:
-        return -1, "metric_not_implemented"
+        return missing(df, curr_key)
     if not voltages.empty:
         combined = pd.DataFrame({"curr": currents, "volt": voltages}).interpolate(
             limit_direction="both"
@@ -88,10 +92,10 @@ def _avg_current(df: pd.DataFrame, device_id: int) -> Tuple[int, str]:
 
 
 def _position_range(df: pd.DataFrame, device_id: int) -> Tuple[int, str]:
-    key = talon_key(device_id, "Position")
+    key = motor_key(df, device_id, "Position")
     data = _get_numeric(df, key)
     if data.empty:
-        return -1, "metric_not_implemented"
+        return missing(df, key)
     min_pos = float(data.min())
     max_pos = float(data.max())
     return 0, f"{min_pos:.2f} to {max_pos:.2f} rot"
@@ -99,10 +103,10 @@ def _position_range(df: pd.DataFrame, device_id: int) -> Tuple[int, str]:
 
 def _position_error(df: pd.DataFrame, device_id: int) -> Tuple[int, str]:
     """Mean |ClosedLoopError| when the hood is actively positioning."""
-    err = _get_numeric(df, talon_key(device_id, "ClosedLoopError"))
-    ref = _get_numeric(df, talon_key(device_id, "ClosedLoopReference"))
+    err = _get_numeric(df, motor_key(df, device_id, "ClosedLoopError"))
+    ref = _get_numeric(df, motor_key(df, device_id, "ClosedLoopReference"))
     if err.empty or ref.empty:
-        return -1, "no data (needs licensed owlet)"
+        return missing(df, motor_key(df, device_id, "ClosedLoopError"), motor_key(df, device_id, "ClosedLoopReference"), note="needs a Pro-licensed log")
     combined = pd.DataFrame({"err": err, "ref": ref}).interpolate(limit_direction="both").dropna()
     ref_diff = combined["ref"].diff().abs()
     active = combined[ref_diff > 0.0001]
