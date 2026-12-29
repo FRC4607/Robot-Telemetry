@@ -47,6 +47,26 @@ METRICS_DIR = os.path.join(BASE_DIR, "archive", "metrics")
 HOOT_ARCHIVE = os.path.join(BASE_DIR, "archive", "robot-logs")
 GROUPS_DIR = os.path.join(BASE_DIR, "groups")
 
+# What to do with rio-bus hoot files, which are not converted or analysed:
+# "archive" moves them to archive/robot-logs/rio/, "delete" removes them.
+RIO_HOOT_ACTION = os.environ.get("RIO_HOOT_ACTION", "archive").strip().lower()
+
+# Files outside groups/ whose contents change metric results.  Their hash is
+# mixed into every group's hash, so editing a threshold or a shared helper
+# recomputes stored metrics the same way editing a group file does.
+SHARED_ANALYSIS_FILES = [
+    os.path.join("config", "metric_thresholds.json"),
+    os.path.join("config", "metric_thresholds.py"),
+    os.path.join("config", "device_map.py"),
+    "metric_cache.py",
+    os.path.join("analysis", "common.py"),
+    os.path.join("analysis", "signals.py"),
+    os.path.join("analysis", "detectors.py"),
+    os.path.join("analysis", "results.py"),
+    os.path.join("wpilog", "datalog.py"),
+    os.path.join("wpilog", "dlutil.py"),
+]
+
 # How long to wait after the last file event before processing a directory (seconds).
 SETTLE_SECONDS = 5
 
@@ -86,7 +106,14 @@ log = logging.getLogger("telemetry")
 # ── Imports that depend on sys.argv patching ───────────────────────────────────
 from wpilog.datalog import DataLogReader       # noqa: E402
 from wpilog.dlutil import WPILogToDataFrame    # noqa: E402
-from db.metric import Metric                   # noqa: E402
+from db.metric import Metric, Event as EventRow  # noqa: E402
+from db.store import replace_group_results, schema_problems  # noqa: E402
+from analysis.common import METRIC_ERROR       # noqa: E402
+from analysis.results import MetricResult, normalise  # noqa: E402
+from config.device_map import device_name      # noqa: E402
+from metric_cache import get_keys_cached, get_raw_cached  # noqa: E402
+import logfiles                                # noqa: E402
+from logfiles import is_rio_filename, get_info_from_log_name  # noqa: E402,F401
 from db.engine import engine                   # noqa: E402
 from db.influxdb_writer import is_file_uploaded, write_raw_data, stream_raw_data  # noqa: E402
 from sqlalchemy.orm import Session             # noqa: E402
@@ -97,25 +124,46 @@ for _d in [INPUT_DIR, LOGS_DIR, METRICS_DIR, HOOT_ARCHIVE]:
     os.makedirs(_d, exist_ok=True)
 
 
-def is_rio_filename(path_or_name: str) -> bool:
-    """Return True for rio-only logs by known naming patterns."""
-    name = os.path.basename(path_or_name).lower()
-    return "_rio_" in name or name.startswith("rio_")
-
-
 # ── Data Classes ───────────────────────────────────────────────────────────────
 @dataclass
 class GroupInfo:
     name: str = ""
     hash: bytes = bytes()
     module: object = None
-    metrics: Dict[str, Tuple[int, str]] = field(default_factory=dict)
+    metrics: Dict[str, MetricResult] = field(default_factory=dict)
+    events: list = field(default_factory=list)
 
 
 # ── Metric Groups ─────────────────────────────────────────────────────────────
+def shared_fingerprint() -> bytes:
+    """MD5 over the shared analysis files (thresholds, device map, helpers)."""
+    digest = hashlib.md5()
+    for rel in SHARED_ANALYSIS_FILES:
+        path = os.path.join(BASE_DIR, rel)
+        digest.update(rel.encode())
+        with open(path, "rb") as f:
+            digest.update(f.read())
+    return digest.digest()
+
+
+def group_fingerprint(group_path: str, shared: bytes) -> bytes:
+    """Hash stored with each metric row: the group file plus the shared analysis files."""
+    digest = hashlib.md5(shared)
+    with open(group_path, "rb") as f:
+        digest.update(f.read())
+    return digest.digest()
+
+
 def load_groups() -> List[GroupInfo]:
-    """Import every .py file in the groups directory as a metric group."""
+    """Import every .py file in the groups directory as a metric group.
+
+    Hashes are taken once here, at the same moment the code and thresholds
+    are loaded, so a stored hash always describes the code that produced the
+    row.  Edits made while the service runs take effect, and are recomputed,
+    on the next restart.
+    """
     groups = []
+    shared = shared_fingerprint()
     for fname in sorted(os.listdir(GROUPS_DIR)):
         if not fname.endswith(".py") or fname.startswith("_"):
             continue
@@ -129,28 +177,43 @@ def load_groups() -> List[GroupInfo]:
         except Exception as e:
             log.error("Failed to import group %s: %s", fname, e)
             sys.exit(1)
-        with open(fpath, "rb") as f:
-            h = hashlib.file_digest(f, "md5").digest()
-        groups.append(GroupInfo(name=modname, hash=h, module=mod))
+        groups.append(GroupInfo(name=modname, hash=group_fingerprint(fpath, shared), module=mod))
     return groups
 
 
 # ── Hoot Conversion ───────────────────────────────────────────────────────────
-def convert_hoot(hoot_path: str) -> Optional[str]:
-    """Convert a single .hoot → .wpilog. Returns output path or None on failure."""
-    base = os.path.splitext(os.path.basename(hoot_path))[0]
-    out_path = os.path.join(LOGS_DIR, f"{base}.wpilog")
-    if os.path.exists(out_path):
-        return out_path
-    result = subprocess.run(
-        [OWLET_BIN, hoot_path, out_path, "-f", "wpilog"],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        log.error("Conversion failed for %s: %s", os.path.basename(hoot_path), result.stderr.strip())
-        return None
-    return out_path
+def convert_hoot(hoot_path: str) -> List[str]:
+    """Convert a single .hoot → .wpilog.  Returns all output paths, [] on failure.
+
+    See logfiles.convert_hoot: conversion is atomic, and segment files owlet
+    writes next to the requested output are returned too.
+    """
+    return logfiles.convert_hoot(OWLET_BIN, hoot_path, LOGS_DIR)
+
+
+def handle_rio_hoot(path: str) -> None:
+    """rio-bus hoots are never converted or analysed; archive (default) or delete them."""
+    name = os.path.basename(path)
+    try:
+        if RIO_HOOT_ACTION == "delete":
+            os.remove(path)
+            log.info("  Deleted rio hoot file: %s", name)
+        else:
+            dest = logfiles.archive_rio_hoot(path, HOOT_ARCHIVE)
+            log.info("  Archived rio hoot file: %s → %s", name, os.path.relpath(dest, BASE_DIR))
+    except OSError as e:
+        log.warning("  Failed to %s rio file %s: %s", RIO_HOOT_ACTION, name, e)
+
+
+def archive_hoot(hoot: str) -> None:
+    """Move a converted hoot to archive/robot-logs/."""
+    if not os.path.exists(hoot):
+        return
+    dest = os.path.join(HOOT_ARCHIVE, os.path.basename(hoot))
+    if not os.path.exists(dest):
+        shutil.move(hoot, dest)
+    else:
+        os.remove(hoot)
 
 
 # Guard against concurrent processing of the same directory/file.
@@ -177,15 +240,11 @@ def _process_hoot_directory(hoot_dir: str, groups: List[GroupInfo]) -> int:
     if not hoot_files:
         return 0
 
-    # Filter out rio-only logs before conversion — they contain no useful device metrics.
+    # rio-only logs are not converted or analysed: move them out of the way.
     skipped = [h for h in hoot_files if is_rio_filename(h)]
     hoot_files = [h for h in hoot_files if not is_rio_filename(h)]
     for h in skipped:
-        try:
-            os.remove(h)
-            log.info("  Deleted rio hoot file: %s", os.path.basename(h))
-        except OSError as e:
-            log.warning("  Failed to delete rio file %s: %s", os.path.basename(h), e)
+        handle_rio_hoot(h)
 
     if not hoot_files:
         return 0
@@ -193,7 +252,6 @@ def _process_hoot_directory(hoot_dir: str, groups: List[GroupInfo]) -> int:
     log.info("[CONVERT] %s — %d hoot file(s) to convert", dirname, len(hoot_files))
 
     converted: List[str] = []
-    all_ok = True
     total_metrics = 0
 
     # Pipeline: convert and analyze concurrently.
@@ -205,23 +263,33 @@ def _process_hoot_directory(hoot_dir: str, groups: List[GroupInfo]) -> int:
         for i, hoot in enumerate(hoot_files, 1):
             hoot_name = os.path.basename(hoot)
             t0 = time.monotonic()
-            out = convert_hoot(hoot)
+            outs = convert_hoot(hoot)
             elapsed = time.monotonic() - t0
-            if out:
-                size_mb = os.path.getsize(out) / (1024 * 1024)
-                log.info("  [%d/%d] ✓ %s → %.1f MB (%.1fs)",
-                         i, len(hoot_files), hoot_name, size_mb, elapsed)
-                converted.append(out)
+            if outs:
+                size_mb = sum(os.path.getsize(o) for o in outs) / (1024 * 1024)
+                log.info("  [%d/%d] ✓ %s → %d file(s), %.1f MB (%.1fs)",
+                         i, len(hoot_files), hoot_name, len(outs), size_mb, elapsed)
 
-                # Submit analysis immediately — runs while next hoot converts
-                wname = os.path.basename(out)
-                idx = len(converted)
-                future = pool.submit(analyze_log, out, groups)
-                analysis_futures.append((idx, wname, future))
+                # Submit analysis immediately — runs while next hoot converts.
+                # Every output is analysed, including .N.wpilog segment files.
+                for out in outs:
+                    converted.append(out)
+                    wname = os.path.basename(out)
+                    idx = len(converted)
+                    future = pool.submit(analyze_log, out, groups)
+                    analysis_futures.append((idx, wname, future))
+                # The wpilog is in archive/logs/, so the original can be archived now.
+                archive_hoot(hoot)
             else:
-                log.error("  [%d/%d] ✗ %s — conversion failed (%.1fs)",
-                          i, len(hoot_files), hoot_name, elapsed)
-                all_ok = False
+                # Keep the file, but out of input-logs/: it is not retried on
+                # every restart and does not hold up its siblings.
+                try:
+                    dest = logfiles.quarantine_failed_hoot(hoot, HOOT_ARCHIVE)
+                    log.error("  [%d/%d] ✗ %s — conversion failed (%.1fs), kept as %s",
+                              i, len(hoot_files), hoot_name, elapsed, os.path.relpath(dest, BASE_DIR))
+                except OSError as e:
+                    log.error("  [%d/%d] ✗ %s — conversion failed (%.1fs) and could not be moved: %s",
+                              i, len(hoot_files), hoot_name, elapsed, e)
 
         # Wait for all analysis tasks to finish
         for idx, wname, future in analysis_futures:
@@ -231,108 +299,41 @@ def _process_hoot_directory(hoot_dir: str, groups: List[GroupInfo]) -> int:
             except Exception:
                 log.error("Analysis failed for %s", wname, exc_info=True)
 
-    # Archive originals if every conversion succeeded
-    if all_ok:
-        for hoot in hoot_files:
-            if not os.path.exists(hoot):
-                continue
-            dest = os.path.join(HOOT_ARCHIVE, os.path.basename(hoot))
-            if not os.path.exists(dest):
-                shutil.move(hoot, dest)
-            else:
-                os.remove(hoot)
-        try:
-            if os.path.normpath(hoot_dir) != os.path.normpath(INPUT_DIR):
-                os.rmdir(hoot_dir)
-        except OSError:
-            pass  # dir not empty (unexpected extra files) — leave it
+    # Every hoot has been archived or quarantined by now; drop the upload directory.
+    try:
+        if os.path.normpath(hoot_dir) != os.path.normpath(INPUT_DIR):
+            os.rmdir(hoot_dir)
+    except OSError:
+        pass  # dir not empty (unexpected extra files) — leave it
 
     return total_metrics
 
 
 # ── Log Analysis ───────────────────────────────────────────────────────────────
-def get_info_from_log_name(name: str) -> dict:
-    """Extract timestamp and event info from the log filename."""
-    # Normalize segmented siblings (.2.wpilog, .3.wpilog) to the base filename
-    # so the timestamp/event regex can match correctly.
-    name_normalized = re.sub(r"\.\d+\.wpilog$", ".wpilog", name)
-    base = name_normalized.rsplit(".", 1)[0]
-
-    parts = base.split("_")
-
-    # Format: EVENT_MATCH_<source>_YYYY-MM-DD_HH-MM-SS
-    # Example: MNMI2_Q62_rio_2026-04-11_14-29-13.wpilog
-    if (
-        len(parts) >= 4
-        and re.fullmatch(r"\d{4}-\d{2}-\d{2}", parts[-2])
-        and re.fullmatch(r"\d{2}-\d{2}-\d{2}", parts[-1])
-    ):
-        try:
-            dt = (
-                datetime.datetime.strptime(
-                    f"{parts[-2]}_{parts[-1]}", "%Y-%m-%d_%H-%M-%S"
-                )
-                .replace(tzinfo=datetime.timezone.utc)
-                .astimezone()
-            )
-            event = parts[0] if parts[0] != "TBD" else None
-            match = parts[1] if parts[1] != "TBD" else None
-            return {"fileName": name, "dt": dt, "event": event, "matchInfo": match}
-        except ValueError:
-            pass
-
-    date_match = re.search(r"(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})", base)
-    if date_match:
-        try:
-            dt = (
-                datetime.datetime.strptime(date_match.group(1), "%Y-%m-%d_%H-%M-%S")
-                .replace(tzinfo=datetime.timezone.utc)
-                .astimezone()
-            )
-            return {"fileName": name, "dt": dt, "event": None, "matchInfo": None}
-        except ValueError:
-            pass
-
-    if len(parts) >= 3 and parts[1] != "TBD":
-        try:
-            dt = (
-                datetime.datetime.strptime(f"{parts[1]}_{parts[2]}", "%Y%m%d_%H%M%S")
-                .replace(tzinfo=datetime.timezone.utc)
-                .astimezone()
-            )
-            event = parts[3] if len(parts) > 3 else None
-            match = parts[4] if len(parts) > 4 else None
-            return {"fileName": name, "dt": dt, "event": event, "matchInfo": match}
-        except (ValueError, IndexError):
-            pass
-
-    return {"fileName": name, "dt": None, "event": None, "matchInfo": None}
-
-
 def extract_fms_info(df) -> Tuple[str, str]:
     """Extract FMS match identification from the wpilog DataFrame.
 
     Returns (event_key, match_info).  If FMS data is absent or the robot
     was not connected to FMS, returns ("off-field", "off-field").
     """
-    fms_rows = df[df["Key"].str.startswith("FMS/", na=False)]
-    if fms_rows.empty:
+    if not any(str(k).startswith("FMS/") for k in get_keys_cached(df)):
         return ("off-field", "off-field")
 
     event_name = ""
     match_number = 0
     match_type = "None"
 
-    for _, row in fms_rows.iterrows():
-        key, val = row["Key"], row["Value"]
-        if key == "FMS/EventName" and val:
+    # Later samples win, as before.
+    for val in get_raw_cached(df, "FMS/EventName"):
+        if val:
             event_name = str(val)
-        elif key == "FMS/MatchNumber":
-            try:
-                match_number = int(val)
-            except (ValueError, TypeError):
-                pass
-        elif key == "FMS/MatchType" and val:
+    for val in get_raw_cached(df, "FMS/MatchNumber"):
+        try:
+            match_number = int(val)
+        except (ValueError, TypeError):
+            pass
+    for val in get_raw_cached(df, "FMS/MatchType"):
+        if val:
             match_type = str(val)
 
     if match_type == "None" or not event_name:
@@ -342,6 +343,32 @@ def extract_fms_info(df) -> Tuple[str, str]:
         match_type, match_type[0] if match_type else "?"
     )
     return (event_name, f"{prefix}{match_number}")
+
+
+def evaluate_group(group: GroupInfo, df) -> GroupInfo:
+    """Run every metric of one group on a parsed log.
+
+    Each metric is isolated: one that raises is stored as severity -2 with
+    the error text, and the rest of the group still produces results.
+    Before, one exception discarded the whole group, nothing was written, and
+    the file was parsed again on every restart.
+    """
+    metrics: Dict[str, MetricResult] = {}
+    for name, fn in group.module.defineMetrics().items():
+        try:
+            metrics[name] = normalise(fn(df))
+        except Exception as exc:
+            log.error("Metric %s/%s failed", group.name, name, exc_info=True)
+            metrics[name] = MetricResult(METRIC_ERROR, f"error: {type(exc).__name__}: {exc}"[:1000], None, None)
+
+    events: list = []
+    define_events = getattr(group.module, "defineEvents", None)
+    if define_events is not None:
+        try:
+            events = list(define_events()(df))
+        except Exception:
+            log.error("Event detection for group %s failed", group.name, exc_info=True)
+    return GroupInfo(name=group.name, hash=group.hash, module=group.module, metrics=metrics, events=events)
 
 
 def analyze_log(path: str, groups: List[GroupInfo]) -> int:
@@ -363,11 +390,7 @@ def analyze_log(path: str, groups: List[GroupInfo]) -> int:
 
     # Fast-path: check if all groups are already computed for this filename
     # by comparing group hashes.  This avoids parsing large files needlessly.
-    current_group_hashes = set()
-    for group in groups:
-        with open(group.module.__file__, "rb") as f:
-            group.hash = hashlib.file_digest(f, "md5").digest()
-        current_group_hashes.add(group.hash)
+    current_group_hashes = {group.hash for group in groups}
 
     with Session(engine) as sess:
         existing_hashes = set(
@@ -475,15 +498,10 @@ def analyze_log(path: str, groups: List[GroupInfo]) -> int:
     def _run_group(group: GroupInfo) -> Tuple[str, GroupInfo]:
         """Evaluate all metrics in a single group. Thread-safe (read-only on df)."""
         t_group = time.monotonic()
-        metric_defs = group.module.defineMetrics()
-        metrics = {}
-        for name, fn in metric_defs.items():
-            severity, result = fn(df)
-            metrics[name] = (severity, result)
-        log.info("    Group %s: %d metrics (%.1fs)", group.name, len(metrics), time.monotonic() - t_group)
-        return group.name, GroupInfo(
-            name=group.name, hash=group.hash, module=group.module, metrics=metrics
-        )
+        ginfo = evaluate_group(group, df)
+        log.info("    Group %s: %d metrics, %d events (%.1fs)",
+                 group.name, len(ginfo.metrics), len(ginfo.events), time.monotonic() - t_group)
+        return group.name, ginfo
 
     t_metrics = time.monotonic()
     results: Dict[str, GroupInfo] = {}
@@ -517,7 +535,8 @@ def analyze_log(path: str, groups: List[GroupInfo]) -> int:
         for key in results:
             jDict[key] = {
                 "hash": results[key].hash.hex(),
-                "metrics": results[key].metrics,
+                "metrics": {m: list(r) for m, r in results[key].metrics.items()},
+                "events": [e.as_dict() for e in results[key].events],
             }
         ts = str(datetime.datetime.today()).replace(" ", "_").replace(".", "-").replace(":", "-")
         jFilePath = os.path.join(METRICS_DIR, f"{filename.replace('.', '_')}_{ts}.json")
@@ -527,30 +546,55 @@ def analyze_log(path: str, groups: List[GroupInfo]) -> int:
         log.warning("JSON write failed: %s", e)
 
     # Write to database
-    rows = []
-    for gname, ginfo in results.items():
-        for mname, (severity, result) in ginfo.metrics.items():
-            rows.append(
+    n_rows = 0
+    n_events = 0
+    with Session(engine) as sess:
+        for gname, ginfo in results.items():
+            rows = [
                 Metric(
                     file_hash=file_hash,
                     metric_hash=ginfo.hash,
                     file_name=info["fileName"],
                     group=gname,
                     metric=mname,
-                    value=result,
-                    stoplight=severity,
+                    value=r.text,
+                    value_num=r.value,
+                    unit=r.unit,
+                    stoplight=r.severity,
                     log_timestamp=info["dt"],
                     event_key=info["event"],
                     match_info=info["matchInfo"],
                 )
-            )
-    with Session(engine) as sess:
-        sess.add_all(rows)
+                for mname, r in ginfo.metrics.items()
+            ]
+            event_rows = [
+                EventRow(
+                    file_hash=file_hash,
+                    file_name=info["fileName"],
+                    group=gname,
+                    type=e.type,
+                    device=e.device,
+                    device_name=device_name(e.device),
+                    start_us=int(e.start_us),
+                    end_us=int(e.end_us),
+                    severity=int(e.severity),
+                    detail=e.detail[:1000],
+                    log_timestamp=info["dt"],
+                    event_key=info["event"],
+                    match_info=info["matchInfo"],
+                )
+                for e in ginfo.events
+            ]
+            # Replace, don't append: rows from an older version of the group
+            # or thresholds for this file must not stay behind.
+            replace_group_results(sess, info["fileName"], gname, rows, event_rows)
+            n_rows += len(rows)
+            n_events += len(event_rows)
         sess.commit()
 
     elapsed = time.monotonic() - t0
-    log.info("  ✓ %d metrics written to DB (%.1fs)", len(rows), elapsed)
-    return len(rows)
+    log.info("  ✓ %d metrics and %d events written to DB (%.1fs)", n_rows, n_events, elapsed)
+    return n_rows
 
 
 # ── File System Watcher ───────────────────────────────────────────────────────
@@ -697,6 +741,9 @@ class HootDirectoryHandler(FileSystemEventHandler):
 # ── Initial Scan ──────────────────────────────────────────────────────────────
 def initial_scan(groups: List[GroupInfo]):
     """Process any pending hoot directories and unanalyzed wpilog files."""
+    stale = logfiles.cleanup_stale_conversions(LOGS_DIR)
+    if stale:
+        log.info("Initial scan: removed %d unfinished conversion(s) left by a previous run", stale)
     if os.path.isdir(INPUT_DIR):
         # Move wpilog files from input-logs/ to archive/logs/
         wpilog_moved = 0
@@ -723,29 +770,26 @@ def initial_scan(groups: List[GroupInfo]):
                 pending.append(dirpath)
         pending.sort()
 
-        # Delete rio-only hoot files and directories
-        rio_deleted = 0
+        # Move rio-only hoot files out of input-logs/ (archived, or deleted
+        # when RIO_HOOT_ACTION=delete) and drop directories left empty.
+        rio_handled = 0
         for hoot_dir in list(pending):
             hoot_files = sorted(glob.glob(os.path.join(hoot_dir, "*.hoot")))
-            rio_files = [h for h in hoot_files if is_rio_filename(h)]
-            for rio_file in rio_files:
-                try:
-                    os.remove(rio_file)
-                    log.info("  Deleted rio hoot file: %s", os.path.basename(rio_file))
-                    rio_deleted += 1
-                except OSError as e:
-                    log.warning("  Failed to delete %s: %s", os.path.basename(rio_file), e)
+            for rio_file in [h for h in hoot_files if is_rio_filename(h)]:
+                handle_rio_hoot(rio_file)
+                rio_handled += 1
             # If directory now has no .hoot files, remove it
             remaining_hoots = sorted(glob.glob(os.path.join(hoot_dir, "*.hoot")))
             if not remaining_hoots:
-                try:
-                    os.rmdir(hoot_dir)
-                    log.info("  Deleted empty rio hoot directory: %s", os.path.basename(hoot_dir))
-                    pending.remove(hoot_dir)
-                except OSError as e:
-                    log.warning("  Failed to delete hoot directory %s: %s", os.path.basename(hoot_dir), e)
-        if rio_deleted:
-            log.info("Initial scan: deleted %d rio hoot file(s)", rio_deleted)
+                pending.remove(hoot_dir)
+                if os.path.normpath(hoot_dir) != os.path.normpath(INPUT_DIR):
+                    try:
+                        os.rmdir(hoot_dir)
+                        log.info("  Removed empty rio hoot directory: %s", os.path.basename(hoot_dir))
+                    except OSError as e:
+                        log.warning("  Failed to remove hoot directory %s: %s", os.path.basename(hoot_dir), e)
+        if rio_handled:
+            log.info("Initial scan: %d rio hoot file(s) moved out of input-logs/", rio_handled)
 
         if pending:
             log.info("Initial scan: %d hoot directories to process", len(pending))
@@ -790,6 +834,12 @@ def main():
 
     if not os.path.isfile(OWLET_BIN):
         log.error("owlet binary not found at %s", OWLET_BIN)
+        sys.exit(1)
+
+    problems = schema_problems(engine)
+    if problems:
+        log.error("Database schema is older than this code: %s", "; ".join(problems))
+        log.error("Run `alembic upgrade head` in %s, then start the service again.", BASE_DIR)
         sys.exit(1)
 
     # Load metric groups

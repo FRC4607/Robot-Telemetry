@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 
 import numpy as np
 import pytest
@@ -16,6 +17,11 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# Database-backed tests use a throwaway SQLite file.  This must be set before
+# anything imports db.engine.
+_DB_DIR = tempfile.mkdtemp(prefix="robot-telemetry-test-")
+os.environ["RUN_DB_URL"] = f"sqlite:///{os.path.join(_DB_DIR, 'test.sqlite')}"
 
 from wpilog_writer import SyntheticLog, times  # noqa: E402
 from config.device_map import EXPECTED_DEVICES  # noqa: E402
