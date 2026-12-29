@@ -233,7 +233,8 @@ For every PR or patch summary, include these items:
 6. A metric returns (severity, text), or (severity, text, value, unit) to state its number explicitly. With
    the two-value form the number is read from the start of the text ("42.3 A", "avg 1.20 deg, ...").
 7. Faults are judged by event (a flag becoming set), not by percent of samples. Per-flag severity is in
-   faults.flag_severity.
+   faults.flag_severity. Flags in faults.warning_when_disabled are capped at warning when the whole event
+   lies in disabled time.
 8. A group that owns detectors exposes defineEvents() returning a function df -> list of
    analysis.detectors.Event; run.py stores them in the events table.
 9. Hood keys go through analysis.common.motor_key(df, id, signal), which resolves TalonFXS vs TalonFX.
