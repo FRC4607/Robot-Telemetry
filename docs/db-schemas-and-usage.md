@@ -35,16 +35,53 @@ Every row represents a single computed metric for one log file. Metrics are grou
 |--------|------|----------|-------------|
 | `id` | `INTEGER` (PK, auto-increment) | No | Unique row identifier. |
 | `file_hash` | `BYTEA(16)` | No | MD5 hash of the `.wpilog` file contents. Used for deduplication. |
-| `metric_hash` | `BYTEA(16)` | No | MD5 hash of the group `.py` file that produced this metric. If a group file changes, metrics are re-run for existing logs. |
+| `metric_hash` | `BYTEA(16)` | No | MD5 hash of the group `.py` file plus the shared analysis files (thresholds JSON, device map, helpers) that produced this metric. If any of them changes, metrics are re-run for existing logs after a restart, replacing the old rows. |
 | `file_name` | `VARCHAR(1024)` | No | Original `.wpilog` filename (e.g. `FC3906C24C32435320202059253C17FF_2026-04-07_00-21-04.wpilog`). |
 | `group` | `VARCHAR(1024)` | No | Name of the metric group (Python module name without `.py`, e.g. `chamber`, `swerve`, `power`). |
 | `metric` | `VARCHAR(1024)` | No | Human-readable metric name (e.g. `Left Chamber Max Current`, `FL Drive Max Velocity`). |
 | `value` | `VARCHAR(1024)` | No | The metric result as a string (e.g. `42.3 A`, `1.8 m/s`, `metric_not_implemented`). |
-| `stoplight` | `SMALLINT` | No | Severity code: **0** = green (OK), **1** = yellow (warning), **2** = red (critical), **-1** = not implemented / insufficient data. |
+| `stoplight` | `SMALLINT` | No | Severity code: **0** = green (OK), **1** = yellow (warning), **2** = red (critical), **-1** = not evaluated (signal not in this log), **-2** = the metric raised an error. |
 | `metric_timestamp` | `TIMESTAMP` | No | When the metric was written to the database (auto-set by `now()`). |
 | `log_timestamp` | `TIMESTAMP` | Yes | Wall-clock time the log was recorded, extracted from the filename. |
 | `event_key` | `VARCHAR(256)` | Yes | FRC event code (e.g. `2026mndu`) or `off-field` if not connected to FMS. |
 | `match_info` | `VARCHAR(16)` | Yes | Match identifier (e.g. `Q2`, `E5`, `P1`) or `off-field`. |
+| `value_num` | `DOUBLE PRECISION` | Yes | The result as a number when it has one (e.g. `42.3`). NULL for text-only results and for stoplight < 0. |
+| `unit` | `VARCHAR(32)` | Yes | Unit of `value_num` (e.g. `A`, `V`, `mOhm`). |
+
+There is one row per (`file_name`, `group`, `metric`): a re-run replaces the earlier rows for that file and group.
+
+### Table: `events`
+
+Every row is one occurrence found by a detector in one log file: a fault flag becoming set, a device frame gap, a bus voltage dip, a restart.
+
+| Column | Type | Nullable | Description |
+|--------|------|----------|-------------|
+| `id` | `INTEGER` (PK, auto-increment) | No | Unique row identifier. |
+| `file_hash` | `BYTEA(16)` | No | MD5 hash of the `.wpilog` file contents. |
+| `file_name` | `VARCHAR(1024)` | No | `.wpilog` filename. |
+| `group` | `VARCHAR(1024)` | No | Metric group whose `defineEvents()` produced the event. |
+| `type` | `VARCHAR(128)` | No | Event type: `fault:<Flag>`, `sticky:<Flag>`, `reboot`, `power_loss_upstream`, `low_voltage`, `device_missing`, `frame_gap`, `bus_dropout`, `stall_or_feedback_loss`, `setpoint_not_finite`, `setpoint_out_of_range`, `disabled_mid_log`, `ended_while_enabled`. |
+| `device` | `VARCHAR(128)` | No | Phoenix device tag (`TalonFX-23`), or `bus`, `robot`, `swerve`. |
+| `device_name` | `VARCHAR(128)` | Yes | Friendly name from the device manifest (`FL Drive`). |
+| `start_us`, `end_us` | `BIGINT` | No | Start and end as log timestamps in microseconds (the wpilog record timebase). |
+| `severity` | `SMALLINT` | No | **2** critical, **1** warning, **0** informational. |
+| `detail` | `VARCHAR(1024)` | No | Evidence in words. |
+| `created_timestamp` | `TIMESTAMP` | No | When the row was written. |
+| `log_timestamp`, `event_key`, `match_info` | | Yes | Same meaning as in `metrics`. |
+
+```sql
+-- Critical events for one event, in match order
+SELECT file_name, start_us / 1e6 AS t_s, device_name, type, detail
+FROM events
+WHERE severity = 2 AND event_key = '2026mndu'
+ORDER BY log_timestamp, start_us;
+
+-- History of one numeric metric, for trending
+SELECT log_timestamp, match_info, value_num, unit
+FROM metrics
+WHERE "group" = 'wear' AND metric = 'Battery Internal Resistance' AND value_num IS NOT NULL
+ORDER BY log_timestamp;
+```
 
 ### Useful Queries
 

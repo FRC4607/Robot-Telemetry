@@ -78,3 +78,29 @@ If you used `setup-ubuntu.sh`, Grafana datasources and dashboards are already co
 - Follow `pit-logfiles-retriever-app/README.md` to run the retriever/status UI on the pit device.
 - JSON files with the results of the metrics are stored by default in the `archive/metrics` directory. The names are just the name of the log file the metrics came from along with a timestamp.
 - Use the selectors at the top of the Grafana dashboards to change which groups and metrics you are viewing. You can see a complete list of your dashboards by going back to the Dashboards tab.
+
+## Upgrading an existing install
+
+After pulling a version that changes the database models, update the schema before restarting the service, then regenerate the dashboards:
+
+```bash
+source bin/activate
+alembic upgrade head
+python generate_dashboards.py --upload
+sudo systemctl restart robot-telemetry upload-server
+```
+
+`run.py` refuses to start and tells you to run the migration when the schema is behind. The first start after a change to a group file, `config/metric_thresholds.json` or the shared analysis code re-analyses every log in `archive/logs/`.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests build synthetic log files, so they need no robot logs, InfluxDB or Grafana. See section 5.0 of `AGENTS.md`.
+
+## Trend report
+
+`python trend_report.py` compares the newest log session with the history of every numeric metric and lists the ones that moved. It only reads the database. `python trend_report.py --help` lists the filters.
