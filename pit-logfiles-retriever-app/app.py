@@ -43,6 +43,10 @@ ROBORIO_PASSWORD = ""
 ROBORIO_LOG_DIR = "/media"
 
 CLOUD_API_URL = "https://telemetry.beckerrobotics.com/api/upload"
+# Shared token for the upload server (its UPLOAD_TOKEN).  Set it in the
+# environment that starts this app, e.g. the env block of ecosystem.config.js.
+# Empty means no token is sent.
+UPLOAD_TOKEN = os.environ.get("UPLOAD_TOKEN", "")
 
 LOCAL_CACHE_DIR = "/home/cis/logs-cache"
 LOCAL_PENDING_DIR = os.path.join(LOCAL_CACHE_DIR, "pending")
@@ -242,6 +246,13 @@ def _is_already_downloaded(filename):
 
 
 # ── Upload helper ──────────────────────────────────────────────────────────
+def _upload_headers(content_type):
+    headers = {"Content-Type": content_type}
+    if UPLOAD_TOKEN:
+        headers["X-Upload-Token"] = UPLOAD_TOKEN
+    return headers
+
+
 def _upload_file(filepath, filename, speed_tracker):
     """Upload to cloud API with progress tracking.
 
@@ -269,7 +280,7 @@ def _upload_file(filepath, filename, speed_tracker):
                 resp = requests.post(
                     CLOUD_API_URL,
                     data=monitor,
-                    headers={"Content-Type": monitor.content_type},
+                    headers=_upload_headers(monitor.content_type),
                     timeout=300,
                 )
             if resp.status_code == 200:
@@ -282,7 +293,12 @@ def _upload_file(filepath, filename, speed_tracker):
                 resp.status_code,
                 resp.text[:200],
             )
-            # 4xx = permanent rejection (bad file, invalid name, etc.)
+            # 401/403 = our token is missing or wrong.  That is a setup
+            # problem, not a bad file: keep the file pending for retry.
+            if resp.status_code in (401, 403):
+                log.error("Upload server refused the upload token; check UPLOAD_TOKEN")
+                return "failed"
+            # other 4xx = permanent rejection (bad file, invalid name, etc.)
             if 400 <= resp.status_code < 500:
                 return "rejected"
         except Exception as exc:

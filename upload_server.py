@@ -23,6 +23,7 @@ process them automatically.
 """
 
 import argparse
+import hmac
 import html
 import http.server
 import io
@@ -41,6 +42,18 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 INPUT_DIR = os.path.join(BASE_DIR, "input-logs")
 OWLET_BIN = os.path.join(BASE_DIR, "owlet-26.1.0-linuxx86-64")
 HOOT_ARCHIVE_DIR = os.path.join(BASE_DIR, "archive", "robot-logs")
+
+# ── Settings from the environment (.env is loaded by keys.py) ─────────────────
+import keys  # noqa: E402,F401  (side effect: loads .env into os.environ)
+
+# Shared upload token.  When set, POST /api/upload must carry it in an
+# X-Upload-Token header (or "Authorization: Bearer <token>").  When empty the
+# endpoint is open, as before; a warning is logged at startup.
+UPLOAD_TOKEN = os.environ.get("UPLOAD_TOKEN", "")
+
+# Content validation needs owlet.  Without it uploads are refused (503)
+# unless this is set to 1, which accepts files on the header check alone.
+ALLOW_UNVALIDATED = os.environ.get("UPLOAD_ALLOW_UNVALIDATED", "") == "1"
 
 ALLOWED_EXTENSIONS = {".hoot"}
 MAX_UPLOAD_SIZE = 500 * 1024 * 1024  # 500 MB
@@ -137,6 +150,10 @@ UPLOAD_HTML = """\
 <h1>Robot Telemetry</h1>
 <p class="subtitle">FRC 4607 — Drop log files here to upload</p>
 
+<p class="subtitle" id="token-row" style="display:none">
+  Upload token: <input type="password" id="token-input" autocomplete="off"
+    style="background:#16213e;color:#e0e0e0;border:1px solid #444;border-radius:4px;padding:0.3rem 0.5rem;">
+</p>
 <div class="upload-area" id="drop-zone">
   <div class="icon">&#128229;</div>
   <p>Drag &amp; drop <strong>.hoot</strong> log files here</p>
@@ -155,6 +172,17 @@ const fileList = document.getElementById('file-list');
 const statusDiv = document.getElementById('status');
 const progress = document.getElementById('progress');
 const progressBar = document.getElementById('progress-bar');
+const tokenRow = document.getElementById('token-row');
+const tokenInput = document.getElementById('token-input');
+
+// The server says whether it wants a token; the value is kept in this browser only.
+fetch('/api/health').then(r => r.json()).then(h => {
+  if (h.token_required) {
+    tokenRow.style.display = 'block';
+    tokenInput.value = localStorage.getItem('uploadToken') || '';
+  }
+}).catch(() => {});
+tokenInput.addEventListener('change', () => localStorage.setItem('uploadToken', tokenInput.value));
 
 function addStatus(msg, cls) {
   const d = document.createElement('div');
@@ -185,6 +213,7 @@ async function uploadFiles(files) {
     try {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', '/api/upload');
+      if (tokenInput.value) xhr.setRequestHeader('X-Upload-Token', tokenInput.value);
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable) progressBar.style.width = (e.loaded/e.total*100) + '%';
       };
@@ -285,12 +314,23 @@ def _validate_hoot_header(data: bytes) -> str | None:
     return None
 
 
+class ValidationUnavailable(Exception):
+    """owlet could not be run, so the content of an upload cannot be checked."""
+
+
 def _validate_hoot_with_owlet(path: str) -> str | None:
-    """Run owlet --scan on *path*.  Returns None on success or an error string."""
+    """Run owlet --scan on *path*.  Returns None on success or an error string.
+
+    Raises ValidationUnavailable when owlet is missing or cannot be executed.
+    That used to be treated as a pass, which accepted any file with a
+    plausible 72-byte header.  Set UPLOAD_ALLOW_UNVALIDATED=1 to get the old
+    behaviour on a machine without owlet.
+    """
     if not os.path.isfile(OWLET_BIN):
-        # If owlet isn't available, skip this check (non-fatal)
-        log.warning("owlet binary not found at %s — skipping content validation", OWLET_BIN)
-        return None
+        if ALLOW_UNVALIDATED:
+            log.warning("owlet binary not found at %s — accepting without content validation", OWLET_BIN)
+            return None
+        raise ValidationUnavailable(f"owlet binary not found at {OWLET_BIN}")
     try:
         result = subprocess.run(
             [OWLET_BIN, path, "/dev/null", "--scan"],
@@ -304,9 +344,23 @@ def _validate_hoot_with_owlet(path: str) -> str | None:
     except subprocess.TimeoutExpired:
         return "owlet validation timed out"
     except Exception as exc:
-        log.warning("owlet validation error: %s", exc)
-        # Non-fatal — allow the upload through
+        if ALLOW_UNVALIDATED:
+            log.warning("owlet validation error: %s — accepting without content validation", exc)
+            return None
+        raise ValidationUnavailable(f"owlet could not be run: {exc}") from exc
     return None
+
+
+def _token_ok(headers) -> bool:
+    """True when no token is configured or the request carries the right one."""
+    if not UPLOAD_TOKEN:
+        return True
+    supplied = headers.get("X-Upload-Token", "")
+    if not supplied:
+        auth = headers.get("Authorization", "")
+        if auth.lower().startswith("bearer "):
+            supplied = auth[7:].strip()
+    return hmac.compare_digest(supplied.encode(), UPLOAD_TOKEN.encode())
 
 
 def _sanitize_filename(raw: str) -> str | None:
@@ -399,13 +453,24 @@ class UploadHandler(http.server.BaseHTTPRequestHandler):
         if self.path == "/":
             self._send_html(200, UPLOAD_HTML)
         elif self.path == "/api/health":
-            self._send_json(200, {"status": "ok"})
+            self._send_json(200, {
+                "status": "ok",
+                "token_required": bool(UPLOAD_TOKEN),
+                "content_validation": os.path.isfile(OWLET_BIN),
+            })
         else:
             self._send_json(404, {"error": "not found"})
 
     def do_POST(self):
         if self.path != "/api/upload":
             self._send_json(404, {"error": "not found"})
+            return
+
+        # Checked before the body is read, so an unauthenticated client cannot
+        # make the server buffer a large upload.
+        if not _token_ok(self.headers):
+            log.warning("Rejected upload from %s — missing or wrong upload token", self.client_address[0])
+            self._send_json(401, {"error": "missing or invalid upload token"})
             return
 
         content_type = self.headers.get("Content-Type", "")
@@ -528,7 +593,14 @@ class UploadHandler(http.server.BaseHTTPRequestHandler):
                     tmp_f.write(file_data)
 
                 # ── 7. Owlet content validation ───────────────────────────
-                validation_err = _validate_hoot_with_owlet(tmp_path)
+                try:
+                    validation_err = _validate_hoot_with_owlet(tmp_path)
+                except ValidationUnavailable as exc:
+                    log.error("Refused upload %s — %s", raw_name, exc)
+                    os.unlink(tmp_path)
+                    _cleanup_empty_input_dir(dest_dir)
+                    self._send_json(503, {"error": "upload refused: the server cannot validate log files right now"})
+                    return
                 if validation_err:
                     archived_path = _archive_rejected_upload(raw_name, tmp_path)
                     log.warning("Rejected upload %s — %s", raw_name, validation_err)
@@ -581,11 +653,20 @@ def main():
     def on_signal(signum, _frame):
         log.info("Received signal %d, shutting down ...", signum)
         shutdown.set()
-        server.shutdown()
+        # server.shutdown() blocks until serve_forever() returns.  The signal
+        # handler runs on the thread that is inside serve_forever(), so calling
+        # it here deadlocks; hand it to another thread.
+        threading.Thread(target=server.shutdown, daemon=True).start()
 
     signal.signal(signal.SIGTERM, on_signal)
     signal.signal(signal.SIGINT, on_signal)
 
+    if UPLOAD_TOKEN:
+        log.info("Upload token required for POST /api/upload")
+    else:
+        log.warning("UPLOAD_TOKEN is not set — anyone who can reach this port can upload")
+    if not os.path.isfile(OWLET_BIN) and not ALLOW_UNVALIDATED:
+        log.error("owlet binary not found at %s — uploads will be refused", OWLET_BIN)
     log.info("Upload server listening on http://%s:%d", args.host, args.port)
     log.info("Upload page: http://localhost:%d", args.port)
     log.info("API endpoint: POST http://localhost:%d/api/upload", args.port)
